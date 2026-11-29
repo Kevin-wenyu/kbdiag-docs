@@ -1,81 +1,58 @@
 ---
-title: "wal: WAL position and what keeps it"
-description: "Where WAL is, how much sys_wal holds, and what keeps it: settings, slots, archiving."
-weight: 200
+title: "wal: WAL, archiving and checkpoints"
+description: "Investigate WAL volume/retention, archive backlog and checkpoint/bgwriter balance."
+weight: 205
 ---
 
-Captured on 2026-10-07 (UTC+08) on a local KingbaseES V008R006C009B0014 primary and standby, database `test`, using `~/kbdiag` built from Go source commit `96c874f` (static linux/amd64 binary). This is lab evidence, not production validation. Nothing was injected. Values belong to this capture only.
+> **Evidence baseline**: 2.0 code and L1/L2 tests; KES V8/V9 barn live acceptance is pending, both marked **L1/L2_only**.
 
-## Usage
+---
 
-```text
-kbdiag wal [--json]
-```
+## 1. When to run (scope & boundaries)
 
-No options of its own. Connection options are the same as for [`sessions`]({{< relref "/docs/reference/sessions" >}}).
+`kbdiag wal` reports WAL directory volume, settings and retention clues. `wal archive` checks recent archiver success/failure and `.ready` backlog. `wal checkpoint` shows the last checkpoint, cumulative checkpoint/bgwriter writes and related settings.
 
-## Primary
+High WAL volume can relate to write rate, checkpoint recycling, replication slots or delayed archiving; no single metric proves the cause. Checkpoint counts are cumulative and do not alone prove checkpoints are too frequent.
 
-```bash
-~/kbdiag wal
-echo EXIT_CODE=$?
-```
+---
 
-```text
-wal  OK  (KingbaseES V008R006C009B0014, primary, system@local, 2026-10-07T17:20:59+08:00)
-
-position
-  lsn   0/C9352468
-  file  0000000300000000000000C9
-
-sys_wal: 214 files, 3248 MB
-
-what keeps WAL here
-  max_wal_size        1024 MB
-  wal_keep_segments   8192 MB  (512 x 16 MB)
-  slot repmgr_slot_2  0 bytes  (active)
-  archiving           38 .ready files waiting  (kbdiag archive)
-EXIT_CODE=0
-```
-
-- `position` is the current write position and its WAL file.
-- `sys_wal` is the same size as on [`space`]({{< relref "/docs/reference/space" >}}): same probe, same columns.
-- `what keeps WAL here` puts on one screen what you would otherwise assemble from three commands: the parameters (`max_wal_size`, `wal_keep_segments` as its size), each replication slot with the WAL it retains and whether it is active, and the archive backlog. Here the slot retains 0 bytes and is active, but 38 `.ready` files wait for archiving (the lab's archiving is failing, see [`archive`]({{< relref "/docs/reference/archive" >}})).
-- It shows and does not repeat the judgment. An inactive slot is reported by `kbdiag slots` and a failing archive by `kbdiag archive`; this screen only points there. The same problem reported in three commands would look like three problems.
-- The WAL generation rate needs two samples over time; a single query cannot give it, so this version does not.
-
-## Standby
+## 2. Common recipes
 
 ```bash
-~/kbdiag wal
-echo EXIT_CODE=$?
+kbdiag wal
+kbdiag wal archive
+kbdiag wal checkpoint
+kbdiag wal --json
 ```
 
-```text
-wal  OK  (KingbaseES V008R006C009B0014, standby, system@local, 2026-10-07T17:21:06+08:00)
+`archive` focuses on archiver state and oldest `.ready` age. `checkpoint` compares checkpoint, bgwriter and backend counters.
 
-position
-  replayed  0/C9352A80
+---
 
-sys_wal: 198 files, 3136 MB
+## 3. SQL executed & production impact
 
-what keeps WAL here
-  max_wal_size       1024 MB
-  wal_keep_segments  8192 MB  (512 x 16 MB)
-  slots              none
-  archiving          0 .ready files waiting
-EXIT_CODE=0
-```
+Reads server WAL, archive status, checkpoint/bgwriter statistics and settings. It does not manipulate WAL files, issue CHECKPOINT or clear the archive queue. Counters accumulate since stats reset; check the reset window in output.
 
-On a standby `position` is the replay position (there is no write position, and no WAL file name). This standby has no slots of its own, and nothing waits for archiving.
+On a standby, checkpoint counters represent restartpoint attempts. Do not compare them directly with primary checkpoint counts or apply primary ratios. An archive `.ready` backlog is evidence to investigate, not a reason to delete files manually.
 
-## Exit codes
+---
 
-| Code | Meaning |
+## 4. Reading the output & dual-version validation matrix
+
+Read WAL volume together with `max_wal_size`, `wal_keep_segments`, archive state and slot retention. A persistent `.ready` backlog plus a last failure newer than success (or no success) calls for checking archive command and server logs. Compare `buffers_checkpoint`, `buffers_clean`, `buffers_backend` and `maxwritten_clean` with the stats reset window and workload.
+
+| Environment | Validation | Notes |
+|---|---|---|
+| KES V8 | `L1/L2_only` | Barn live acceptance pending |
+| KES V9 | `L1/L2_only` | Barn live acceptance pending |
+| Standby checkpoint | Difference applies | Shows restartpoint attempts; do not apply primary ratios |
+
+---
+
+## 5. What to do next
+
+| Signal | Next step |
 |---|---|
-| 0 | OK |
-| 3 | UNKNOWN: data not collected or not visible |
-| 64 | Usage error |
-| 69 | Cannot connect |
-
-[Back to the manual]({{< relref "/docs/reference" >}})
+| WAL is unexpectedly large or keeps growing | Compare retention holders with `kbdiag ha slots` and archive progress with `kbdiag wal archive` |
+| Archiver fails or `.ready` accumulates | Check archive_command, destination path/capacity and database logs |
+| Checkpoint/bgwriter distribution looks unusual | Compare reset window, write rate and settings; do not change parameters from cumulative counts alone |
