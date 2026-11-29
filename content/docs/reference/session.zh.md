@@ -1,258 +1,129 @@
 ---
-title: "session：单个会话"
-description: "一个会话的完整 SQL、在等什么、挡住了谁、持有哪些锁。"
+title: "session：会话总览与 PID 钻取"
+description: "先看活动会话，再查看单个 PID 的 SQL、等待、锁与执行进度。"
 weight: 20
 ---
 
-采集于 2026-09-27（UTC+08），本地 KingbaseES V008R006C009B0014 主节点，数据库 `test`。工具是 Go 版源码提交 `93bf65d` 编译的 `~/kbdiag`（linux/amd64 静态二进制）。这是测试环境实测，不代表生产环境验收。示例里的会话是故障注入脚本造出来的：1045715 在 idle in transaction 状态下持有表 `kbdiag_inj_lock` 的排他锁，1045724 在等它，1045809 是另一个 idle in transaction 的会话。PID、计数与时间只属于本次采样。
+> **实测基线（2026-11-29）**：V8/V9 已完成 S1–S6、S8、S9 真实注入与受控压力；S7 权限/兼容矩阵见同日独立只读验证。第 4 节按节点标明范围，主库注入不算作备库注入。摘录保留真实 PID/计数，敏感值已脱敏；时间点数据不是固定阈值。
 
-## 用法
+---
 
-```text
-kbdiag session <pid> [--lock-wait-warn 秒] [--idle-in-txn-warn 秒] [--json]
-```
+## 1. 什么时候敲它（场景与边界）
 
-| 参数 | 作用 |
-|---|---|
-| `<pid>` | 要看的会话 PID，必填 |
-| `--lock-wait-warn 秒` | 等锁超过多少秒报 WARN，默认 10 |
-| `--idle-in-txn-warn 秒` | idle in transaction 超过多少秒报 WARN，默认 300 |
-| `--json` | 输出 JSON |
+从 `sessions` 或 `locks` 找到可疑 PID 后，用 `session <pid>` 查看该会话快照：身份、当前/最后 SQL、等待、持有/等待的锁，以及适用时的执行进度。它只观察当前状态，不会取消会话或执行 SQL。
 
-连接参数和 [`sessions`]({{< relref "/docs/reference/sessions" >}}) 相同。阈值和 finding 与 `sessions`、[`locks`]({{< relref "/docs/reference/locks" >}}) 相同。
+等待分布用 `kbdiag waits`；正在运行的操作阶段用 `kbdiag progress`；锁树用 `kbdiag lock --tree`；xmin 视界用 `kbdiag txn`。快照会变化，PID 也可能在再次采集前结束。
 
-## 在等锁的会话
+---
+
+## 2. 高频用法（直接复制）
 
 ```bash
-~/kbdiag session 1045724
-echo EXIT_CODE=$?
+kbdiag session
+kbdiag session --wide
+kbdiag session 12345
+kbdiag session 12345 --json
+kbdiag waits
+kbdiag progress
 ```
+
+`session` 不带 PID 时显示总览（别名 `sessions`），`session <pid>` 钻取单个后端；`session waits` 和 `session progress` 为实例级视图。使用全局连接参数（如 `--host`、`-p`、`-U`、`-d`）连接目标实例。
+
+---
+
+## 3. 背后执行的 SQL 与生产影响
+
+命令读取会话活动、锁与可用的进度视图，不扫描业务表、不执行会话 SQL。诊断连接为只读并受命令预算约束；权限不足时敏感列会遮蔽，不能把 `?` 当作空值。`--debug` 可查看 SQL 模板和采集元数据。
+
+等待和 progress 是不同视图，进度仅在对应操作正在运行且服务端提供相关行时出现。命令不会因看到慢 SQL 而自动运行 `EXPLAIN`。
+
+---
+
+## 4. 输出怎么看与双版本验证矩阵
+
+先核对 PID、用户/数据库、状态和语句，再看等待事件、锁及 progress 阶段。`idle in transaction` 表示事务仍开着但会话当前空闲；是否阻塞别人要看锁信息，是否压住 xmin 要继续查 `txn`。
+
+| 节点 | 验证状态 | 精确 build / 实测范围 |
+|---|---|---|
+| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; S1：持锁者/DDL 详情与 waits 实测；锁 finding 为 WARN/1，短时会话总览仍可 OK/0；S2 holder、S9 负载采集通过。V8 缺少 activity queryid，实时关联明确 unavailable。 |
+| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; 保留此前 session/waits/progress smoke；未在备库注入阻塞链；S2 的角色差异由 txn 实测。 |
+| KES V9 primary | `passed` | `KingbaseES V009R002C016`; S1：持锁者/DDL 详情与 waits 实测；锁 finding 为 WARN/1，短时会话总览仍可 OK/0；S2 holder、S9 负载采集通过。V9 负 queryid 与实时 PID 关联已验证。 |
+| KES V9 standby | `passed` | `KingbaseES V009R002C016`; 保留此前 session/waits/progress smoke；未在备库注入阻塞链；S2 的角色差异由 txn 实测。 |
+
+
+### 4.1 真实输出示例与证据范围
+
+来源为本机 `/tmp/kbdiag-live-examples/v8/` 与 `v9/` 的干净捕获；已核对 text/JSON/退出码。代码合并基线为 `ca116f2`（包含 `a5ecce8` 与 `8ffcefb`）。片段只截取相关段落；未重新编造数值，也未将未注入的分支改成通过。
+
+**V8 实采摘录** — `v8/s1-holder.txt`，代码 `a5ecce8`。
 
 ```text
-session  WARN  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-27T13:35:22+08:00)
+session  WARN  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321, 2026-11-29T15:34:07Z)
 
-[WARN] lock.waiting  session 1045724 has waited 35s for AccessShareLock on public.kbdiag_inj_lock, blocked by 1045715
-  verify: kbdiag session 1045715  # what the blocking session is doing
+[WARN] lock.waiting  session 28438 has waited 17s for AccessExclusiveLock on kb_s1.blocked, blocked by 28415
 
-session 1045724
+[SESSION 28415]
   user         system
   database     test
-  application  kbdiag_inj_lock_waiter
+  application  kbdiag_s1_A
   client       local
   type         client backend
-  state        active  (for 35s)
-  xact         35s
-  query        35s
-  wait         Lock:relation
-  xid / xmin   - / 6343
-
-sql
-  select count(*) from kbdiag_inj_lock;
-
-waiting for: 1
-  object                  wants            waited  blocked by
-  public.kbdiag_inj_lock  AccessShareLock  35s     1045715
-
-blocking: 0
-
-holds: 0
-EXIT_CODE=1
-```
-
-- 最上面的键值块说明这个会话是谁（用户、库、应用、客户端、类型）、在干什么：状态和处于这个状态多久、事务和语句时长、等待事件、事务号和快照 xmin。
-- `sql` 是完整的语句，保留原来的换行。这是唯一能看到完整 SQL 的命令。idle 的会话标题写 `last sql`，因为那条语句已经结束了。
-- `waiting for` 是它想要的锁、等了多久、被谁直接挡住。
-- 它等了 35 秒，超过默认的 10 秒，所以有一条 `lock.waiting` WARN，退出码 1。`verify` 行指向挡路的会话。
-- `waited` 从会话上一次状态变化算起，只会多报一点，不会少报。
-
-## 挡路的会话
-
-```bash
-~/kbdiag session 1045715
-echo EXIT_CODE=$?
-```
-
-```text
-session  WARN  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-27T13:35:21+08:00)
-
-[WARN] lock.waiting  session 1045724 has waited 34s for AccessShareLock on public.kbdiag_inj_lock, blocked by 1045715
-
-session 1045715
-  user         system
-  database     test
-  application  kbdiag_inj_lock_holder
-  client       local
-  type         client backend
-  state        idle in transaction  (for 34s)
-  xact         34s
-  query        34s
+  backend      17s
+  state        idle in transaction  (for 17s)
+  xact         17s
+  query        17s
   wait         -
-  xid / xmin   6343 / -
+  xid / xmin   1661 / -
 
-last sql
-  lock table kbdiag_inj_lock in access exclusive mode;
+[LAST SQL]
+  UPDATE kb_s1.blocked SET v=v+1 WHERE id=1;
 
-waiting for: 0
+[BLOCKING (1)]
+  PID 28438 | APP kbdiag_s1_B | kb_s1.blocked | AccessExclusiveLock | waited 17s
+    > system/test | ALTER TABLE kb_s1.blocked ADD COLUMN extra int;
 
-blocking: 1
-  pid      object                  wants            waited
-  1045724  public.kbdiag_inj_lock  AccessShareLock  34s
-
-holds: 1
-  object                  mode
-  public.kbdiag_inj_lock  AccessExclusiveLock
-EXIT_CODE=1
+[HOLDS (2)]
+  object              mode
+  kb_s1.blocked       RowExclusiveLock
+  kb_s1.blocked_pkey  RowExclusiveLock
 ```
 
-- `blocking` 列出在等这个会话所持有的锁的会话，`holds` 列出它持有的锁。
-- 每个事务都持有自己的 `virtualxid` 和 `transactionid` 锁，除非有人在等这类锁，否则 `holds` 里不列；事务号在上面的键值块里。
-- 行锁会写明类型，例如 `public.t (tuple)`，免得被读成表锁。
-- 这条 WARN 是等待者的 `lock.waiting`：它说的是这个会话已经挡住别人 34 秒，这是这个会话自己的问题。它没有 `verify` 行，因为会指回这里。
-- 这个会话 idle in transaction 已 34 秒：拿了锁一直没提交。它自己的 `session.idle_in_txn` 要到 300 秒才报。
-
-## idle in transaction
-
-把阈值降到 10 秒：
-
-```bash
-~/kbdiag session 1045809 --idle-in-txn-warn 10
-echo EXIT_CODE=$?
-```
+**V9 实采摘录** — `v9/s6-live-session.txt`，代码 `8ffcefb`。
 
 ```text
-session  WARN  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-27T13:35:23+08:00)
+session  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321, 2026-11-29T15:35:44Z)
 
-[WARN] session.idle_in_txn  session 1045809 has been idle in transaction for 32s
-
-session 1045809
+[SESSION 35128]
   user         system
   database     test
-  application  kbdiag_inj_idle_txn
+  application  kbdiag_s1_sql
   client       local
   type         client backend
-  state        idle in transaction  (for 33s)
-  xact         35s
-  query        34s
-  wait         -
-  xid / xmin   6344 / -
+  backend      8s
+  state        active  (for 8s)
+  xact         8s
+  query        8s
+  wait         Timeout:SysSleep
+  xid / xmin   - / 2197
+  queryid  -7832994552598117597
 
-last sql
-  select txid_current() as kbdiag_last, pg_sleep(1);
+[SQL]
+  select pg_sleep(90), 123456789;
 
-waiting for: 0
-
-blocking: 0
-
-holds: 0
-EXIT_CODE=1
+[NEXT]
+  kbdiag locks  # global blocking picture
+  kbdiag txn  # transaction horizon and prepared transactions
 ```
 
-这个会话有事务号，但没持有别人想要的锁，所以 `holds` 是空的。它压着的是 vacuum 视界，见 [`txn`]({{< relref "/docs/reference/txn" >}})。
+实验室为 2c4g VM，压力为 4 个限速客户端、28 秒；未写满磁盘、耗尽连接、制造大规模锁风暴、长时 soak、真实回卷或授权过期。这些分支仍为 not_run 或 L1/L2_only；system 账号注入不能替代独立的 S7 权限矩阵。
 
-## 权限不足
+---
 
-用没有监控角色的 `kbdiag_ro` 连接，看挡路的会话：
+## 5. 看到异常下一步做什么
 
-```bash
-PGPASSWORD=... ~/kbdiag --host 127.0.0.1 -U kbdiag_ro session 1045715
-echo EXIT_CODE=$?
-```
-
-```text
-session  UNKNOWN  (KingbaseES V008R006C009B0014, primary, kbdiag_ro@remote, 2026-09-27T13:35:28+08:00)
-
-session 1045715
-  user         system
-  database     test
-  application  kbdiag_inj_lock_holder
-  client       ?
-  type         ?
-  state        ?
-  xact         ?
-  query        ?
-  wait         ?
-  xid / xmin   6343 / -
-
-sql
-  ?
-
-waiting for: 0
-
-blocking: 1
-  pid      object                  wants            waited
-  1045724  public.kbdiag_inj_lock  AccessShareLock  ?
-
-holds: 1
-  object                  mode
-  public.kbdiag_inj_lock  AccessExclusiveLock
-redacted: 1 row of session.activity hides state, backend_type, client_addr, ages, wait, query (insufficient_privilege; grant sys_monitor)
-redacted: 1 row of lock.list hides wait (insufficient_privilege; grant sys_monitor)
-EXIT_CODE=3
-```
-
-- 用户、库、应用看得到，事务号和 xmin 也看得到；状态、时长、客户端、类型、等待事件和 SQL 显示 `?`。
-- 锁和谁挡谁看得到，别的会话等了多久看不到。
-- 这个会话判不了，所以结论是 UNKNOWN、退出码 3。授予 `sys_monitor` 后可以看全。
-
-## 会话不存在
-
-```bash
-~/kbdiag session 999999
-echo EXIT_CODE=$?
-```
-
-```text
-kbdiag: no session with pid 999999 (it may have ended)
-session  UNKNOWN  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-27T13:34:46+08:00)
-
-session 999999: not found (it may have ended)
-EXIT_CODE=3
-```
-
-找不到这个 PID 时（可能已经结束），标准错误输出一行说明，结论是 UNKNOWN，退出码 3。不给 PID 是用法错误，退出码 64。
-
-## JSON
-
-`--json` 带文本所依据的活动行和锁行，值是原始值：时长以秒计，锁行一行不省，包括 `virtualxid`。下面是上面那个等待者的 `lock.waiting` finding，字段可供脚本使用：
-
-```json
-{
-  "id": "lock.waiting",
-  "level": "WARN",
-  "symptom": "session 1045724 has waited 37s for AccessShareLock on public.kbdiag_inj_lock, blocked by 1045715",
-  "evidence": [
-    {
-      "probe_id": "lock.list",
-      "fields": {
-        "blocker_pids": [
-          1045715
-        ],
-        "lock_mode": "AccessShareLock",
-        "relation": "public.kbdiag_inj_lock",
-        "wait_s": 37.3,
-        "waiter_pid": 1045724
-      }
-    }
-  ],
-  "cause": null,
-  "next": [
-    {
-      "kind": "verify",
-      "command": "kbdiag session 1045715",
-      "note": "what the blocking session is doing"
-    }
-  ]
-}
-```
-
-## 退出码
-
-| 退出码 | 含义 |
+| 观察到的信号 | 下一步 |
 |---|---|
-| 0 | OK |
-| 1 | WARN：等锁或 idle in transaction 超过阈值 |
-| 3 | UNKNOWN：会话不存在，或数据没采到、看不到 |
-| 64 | 用法错误 |
-| 69 | 连不上数据库 |
-
-[返回使用手册]({{< relref "/docs/reference" >}})
+| 会话在等锁 | `kbdiag lock --tree` 查看完整阻塞链 |
+| 等待集中于某类事件 | `kbdiag waits` 查看等待分布 |
+| 操作有阶段进度 | `kbdiag progress` 查看阶段与剩余工作 |
+| 长事务或旧 xmin | `kbdiag txn` 检查活动和 prepared 事务 |

@@ -1,148 +1,116 @@
 ---
-title: "locks: lock waits"
-description: "Who blocks whom: the blockers first, then every session waiting for a lock, how long, and why."
+title: "lock: blocker trees and DDL queues"
+description: "Inspect lock waits, blocker trees and predecessors in DDL queues."
 weight: 30
 ---
 
-Captured on 2026-09-27 (UTC+08) on a local KingbaseES V008R006C009B0014 primary and standby, database `test`, using `~/kbdiag` built from Go source commit `93bf65d` (static linux/amd64 binary). This is lab evidence, not production validation. The lock waits were created by fault-injection scripts. On the primary, 1045715 holds an exclusive lock on table `kbdiag_inj_lock` idle in transaction and 1045724 waits for it. A prepared (two-phase) transaction holds a lock on `kbdiag_inj_2pc`, and 1046007 waits for that. PIDs, counts and timings belong to this capture only.
+> **Live evidence (2026-11-29)**: V8/V9 real S1–S6, S8 and S9 fault injection and controlled stress completed; S7 permissions/compatibility were separately verified read-only. Section 4 is node-specific: primary injections are not credited to standbys. Excerpts preserve actual PIDs/counters, with sensitive values sanitized; snapshot values are not fixed thresholds.
 
-## Usage
+---
 
-```text
-kbdiag locks [--limit N] [--lock-wait-warn SECONDS] [--json]
+## 1. When to run (scope & boundaries)
+
+When requests queue, DDL waits, or a session reports a `Lock` wait, use `kbdiag lock` to find waiters and blockers. `--tree` expands relationships; `lock <pid>` drills into locks related to one session. An earlier queued DDL request can delay later requests even before it holds a lock, so inspect queue predecessors.
+
+This command gathers evidence; it does not terminate sessions, kill locks or execute DDL automatically. Use `kbdiag session <pid>` for session details and `kbdiag txn` for prepared transactions.
+
+---
+
+## 2. Common recipes
+
+```bash
+kbdiag lock
+kbdiag lock --tree
+kbdiag lock 12345
+kbdiag lock --tree --limit 100
 ```
 
-| Option | Effect |
+Use global connection flags to reach the target instance. `--tree` displays blocker depth; a finite `--limit` controls output size, and truncated output must not be treated as the full blocking picture.
+
+---
+
+## 3. SQL executed & production impact
+
+The command reads lock and activity views using one diagnostic connection. It does not scan application tables or request lock-management operations. Queue analysis distinguishes direct holders, waiters and earlier queued requests; lock-mode compatibility determines the actual chain.
+
+When privileges or collection capabilities are missing, the report marks evidence as redacted or missing. `--debug` exposes SQL templates, collection status and timings; no automatic remediation runs.
+
+---
+
+## 4. Reading the output & dual-version validation matrix
+
+Start at the tree root to identify a direct blocker, then follow waiter branches to understand impact. If a DDL waiter is early in the queue, inspect requests ahead of it; no current lock holder does not guarantee later requests are free from queue ordering. `lock <pid>` adds a local view of that session's locks.
+
+| Node | Validation | Exact build / tested scope |
+|---|---|---|
+| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; S1: real DDL predecessor and queued SELECTs, lock/PID/table/holder exits 1; restored 0. Original V8 queue capture is flat; merged no-PID tree routing smoke reverified. |
+| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; Prior clean lock smoke retained; no standby DDL-chain injection. Large lock storms remain L1/L2_only. |
+| KES V9 primary | `passed` | `KingbaseES V009R002C016`; S1: real DDL predecessor and queued SELECTs, lock/PID/table/holder exits 1; restored 0. Reverified nested tree, DDL predecessor and unrelated-chain display filter. |
+| KES V9 standby | `passed` | `KingbaseES V009R002C016`; Prior clean lock smoke retained; no standby DDL-chain injection. Large lock storms remain L1/L2_only. |
+
+
+### 4.1 Real output examples and evidence scope
+
+Sources are clean captures under local `/tmp/kbdiag-live-examples/v8/` and `v9/`, cross-checked with JSON and exit codes. Integrated code baseline: `ca116f2` (contains `a5ecce8` and `8ffcefb`). Excerpts select relevant sections; values are not invented and untested fault branches are not marked passed.
+
+**V8 live excerpt** — `v8/s1-tree.txt`, code `a5ecce8`.
+
+```text
+[OVERVIEW]
+  waiting : 3 sessions, 3 lock requests
+
+[BLOCKERS]
+  +- PID 28438 | blocks 2 sessions
+     > queued ahead for [DDL queue predecessor] kb_s1.blocked AccessExclusiveLock
+  +- PID 28415 | blocks 1 sessions
+     > kb_s1.blocked RowExclusiveLock
+
+[WAITING]
+  +- PID 28438 | waited 14s | by 28415
+     > AccessExclusiveLock | kb_s1.blocked
+  +- PID 28461 | waited 14s | by 28438
+     > AccessShareLock | kb_s1.blocked
+  +- PID 28484 | waited 13s | by 28438
+     > AccessShareLock | kb_s1.blocked
+```
+
+**V9 live excerpt** — `v9/s1-tree.txt`, code `8ffcefb`.
+
+```text
+[OVERVIEW]
+  waiting : 4 sessions, 4 lock requests
+
+[BLOCKING TREE]
+  +- PID 51515 [root holder]
+     > kb_s1.lock_t AccessShareLock
+  | +- PID 51627 [DDL queue predecessor]
+     > queued ahead for [DDL queue predecessor] kb_s1.lock_t AccessExclusiveLock
+  | | +- PID 51739
+  | | +- PID 51851
+  +- PID 51963 [root holder]
+     > kb_s1.decoy AccessShareLock
+  | +- PID 52075
+
+[WAITING]
+  +- PID 51627 | waited 23s | by 51515
+     > AccessExclusiveLock | kb_s1.lock_t
+  +- PID 51739 | waited 21s | by 51627
+     > AccessShareLock | kb_s1.lock_t
+  +- PID 51851 | waited 19s | by 51627
+     > AccessShareLock | kb_s1.lock_t
+  +- PID 52075 | waited 15s | by 51963
+     > AccessExclusiveLock | kb_s1.decoy
+```
+
+The original V8 capture contains the real DDL queue but uses the older flat BLOCKERS layout: the no-PID flag-routing defect was subsequently fixed in 8ffcefb. The V9 capture shows the reverified nested tree. The merged binary also renders an empty BLOCKING TREE on V8. PID/table filters narrow the displayed chain; global findings and JSON retain the full evidence.
+
+---
+
+## 5. What to do next
+
+| Signal | Next step |
 |---|---|
-| `--limit N` | Show at most N waiting sessions; default 50, `0` for all |
-| `--lock-wait-warn SECONDS` | WARN when waiting for a lock longer than this; default 10 |
-| `--json` | Print JSON |
-
-Connection options are the same as for [`sessions`]({{< relref "/docs/reference/sessions" >}}). `--limit` only cuts the `waiting` list; the findings always cover every wait.
-
-## Sessions waiting for locks
-
-```bash
-~/kbdiag locks
-echo EXIT_CODE=$?
-```
-
-```text
-locks  WARN  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-27T13:35:17+08:00)
-
-[WARN] lock.waiting  session 1045724 has waited 30s for AccessShareLock on public.kbdiag_inj_lock, blocked by 1045715
-  verify: kbdiag session 1045715  # what the blocking session is doing
-
-[WARN] lock.waiting  session 1046007 has waited 25s for AccessExclusiveLock on public.kbdiag_inj_2pc, blocked by an uncommitted two-phase transaction
-  verify: kbdiag txn  # the blocker is an uncommitted two-phase transaction: its gid and how long it has been pending
-
-blockers: 2
-  pid      blocks  holds
-  2PC      1       public.kbdiag_inj_2pc RowExclusiveLock
-  1045715  1       public.kbdiag_inj_lock AccessExclusiveLock
-
-waiting: 2
-  pid      object                  wants                waited  blocked by
-  1045724  public.kbdiag_inj_lock  AccessShareLock      30s     1045715
-  1046007  public.kbdiag_inj_2pc   AccessExclusiveLock  25s     2PC
-EXIT_CODE=1
-```
-
-- `blockers` comes first, because the first question in an incident is who is blocking. One blocker often holds up dozens of sessions, so they are sorted by how many sessions they block. `holds` is what the blocker holds on the objects its waiters want.
-- A prepared transaction belongs to no session, so it is shown as `2PC`. Its finding says so and points at [`kbdiag txn`]({{< relref "/docs/reference/txn" >}}), which gives its gid and age.
-- A blocker that is itself waiting is marked `(queued ahead for ...)`: the server counts a conflicting session queued earlier as a blocker too.
-- `waiting` lists every session waiting for a lock, longest wait first. `blocked by` names the direct blockers only. For a longer chain, run [`session`]({{< relref "/docs/reference/session" >}}) on the blocker in turn.
-- Each waiting session over `--lock-wait-warn` gets one `lock.waiting` finding. Shorter waits are listed but not flagged.
-- `waited` is measured from the waiter's last state change: V8R6 has no lock-wait start time. It can overstate the wait a little, never understate it.
-
-A 10-second lock wait is already an incident for OLTP but can be normal for a batch job, so it is a WARN, not a FAIL. 10 seconds filters out passing row-lock contention. Batch databases may want it higher.
-
-With no waits:
-
-```bash
-~/kbdiag locks
-echo EXIT_CODE=$?
-```
-
-```text
-locks  OK  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-27T13:34:43+08:00)
-
-waiting: 0
-EXIT_CODE=0
-```
-
-## On a standby
-
-A session-level advisory lock, taken on the standby:
-
-```bash
-~/kbdiag locks
-echo EXIT_CODE=$?
-```
-
-```text
-locks  WARN  (KingbaseES V008R006C009B0014, standby, system@local, 2026-09-27T13:37:19+08:00)
-
-[WARN] lock.waiting  session 599825 has waited 14s for advisory lock, blocked by 599816
-  verify: kbdiag session 599816  # what the blocking session is doing
-
-blockers: 1
-  pid     blocks  holds
-  599816  1       advisory ExclusiveLock
-
-waiting: 1
-  pid     object    wants          waited  blocked by
-  599825  advisory  ExclusiveLock  14s     599816
-EXIT_CODE=1
-```
-
-A lock with no table, such as an advisory lock, shows its lock type as the object.
-
-## Insufficient privilege
-
-Connect as `kbdiag_ro`, which has no monitoring role, while the waits on the primary are still there:
-
-```bash
-PGPASSWORD=... ~/kbdiag --host 127.0.0.1 -U kbdiag_ro locks
-echo EXIT_CODE=$?
-```
-
-```text
-locks  UNKNOWN  (KingbaseES V008R006C009B0014, primary, kbdiag_ro@remote, 2026-09-27T13:35:26+08:00)
-
-blockers: 2
-  pid      blocks  holds
-  2PC      1       public.kbdiag_inj_2pc RowExclusiveLock
-  1045715  1       public.kbdiag_inj_lock AccessExclusiveLock
-
-waiting: 2
-  pid      object                  wants                waited  blocked by
-  1045724  public.kbdiag_inj_lock  AccessShareLock      ?       1045715
-  1046007  public.kbdiag_inj_2pc   AccessExclusiveLock  ?       2PC
-redacted: 2 rows of lock.list hide wait (insufficient_privilege; grant sys_monitor)
-EXIT_CODE=3
-```
-
-- The locks and who blocks whom are visible. This account cannot see other sessions' timestamps, so the waits show `?` and the threshold cannot be checked. The verdict is UNKNOWN, exit code 3.
-- Grant `sys_monitor` to see everything.
-
-## JSON
-
-`--json` lists the lock rows of the waiting sessions, plus the blockers' locks on the same objects: `pid`, `locktype`, `relation`, `mode`, `granted`, `wait_s` and `blocked_by`. `blocked_by` keeps the server's raw list: a prepared transaction appears as `0`.
-
-## Limits
-
-- Parallel query workers have their own PIDs and lock rows, so one waiting parallel query may count as several blocked sessions.
-- Several advisory locks of one blocker are listed together in its `holds`, since only the lock type is compared.
-
-## Exit codes
-
-| Code | Meaning |
-|---|---|
-| 0 | OK |
-| 1 | WARN: a session waited for a lock too long |
-| 3 | UNKNOWN: data not collected or not visible |
-| 64 | Usage error |
-| 69 | Cannot connect |
-
-[Back to the manual]({{< relref "/docs/reference" >}})
+| Multi-level blocking | Verify the full chain with `kbdiag lock --tree`, then inspect sessions with `kbdiag session <pid>` |
+| DDL queued | Identify earlier requests and their blockers; confirm maintenance window and business impact first |
+| Blocker is prepared | Use `kbdiag txn` to inspect its GID and age |
+| Need xmin impact | Use `kbdiag txn` to inspect old transactions and xmin |

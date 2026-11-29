@@ -1,237 +1,181 @@
 ---
-title: "sessions：列会话"
-description: "连接是谁占的、哪些会话在干活；标出长时间 idle in transaction 的会话。"
+title: "sessions：会话总览与分诊"
+description: "连接水位、状态与等待事件分布、Top 来源，以及活跃/等待/阻塞/长事务会话一览。"
 weight: 10
 ---
 
-采集于 2026-09-27（UTC+08），本地 KingbaseES V008R006C009B0014 主节点，数据库 `test`。工具是 Go 版源码提交 `93bf65d` 编译的 `~/kbdiag`（linux/amd64 静态二进制）。这是测试环境实测，不代表生产环境验收。名为 `kbdiag_inj_*` 的业务会话是故障注入脚本造出来的。PID、计数与时间只属于本次采样。
+> **证据基线**：2026-11-29 于本地 `barn` 双版本环境实采（`kes8-node1`：`KingbaseES V008R006C009B0014`，`kes9-node1`：`KingbaseES V009R002C016`，`aarch64`，`database_mode=oracle`）。测试环境实测，不替代客户生产验收；`demo-*` 会话由仿真脚本生成，PID 与时长仅属本次采样。
 
-## 用法
+---
 
-```text
-kbdiag sessions [--all] [--limit N] [--idle-in-txn-warn 秒] [--json]
+## 1. 什么时候敲它（场景与边界）
+
+登机接到告警后，用于 **3 秒看清当前实例的会话全局与异常 PID**：
+
+- **回答的问题**：
+  1. 连接数是谁占的（按 `user / database / application / client` 聚合 Top 10，拆出 `active` 和 `idle_in_txn`）？
+  2. 互斥客户端状态水位（`active` / `idle` / `idle in transaction` / `aborted` / `hidden`）和非空闲等待事件分布（`Lock` / `IO` / `LWLock` / `Timeout` / `Client`）如何？
+  3. 哪些会话正在长时间执行、事务闲置泄漏（`idle in transaction` 超阈值报 `WARN`）、或正在直接阻塞别人（`blocking N`）？
+- **明确不归它管**：
+  - 完整多级阻塞树与锁模式明细 → `kbdiag locks`
+  - 单个会话的完整保留 SQL、持锁与被阻塞详情 → `kbdiag session <pid>`
+  - 最老 `xmin` 视界元凶与未提交 2PC → `kbdiag txn`
+  - **注意 `OK` 边界**：`sessions` 的 `verdict` 仅判定 `session.idle_in_txn` 规则（默认 ≥ 300 秒报 `WARN`）；存在锁阻塞时底部会给出 `hint` 引导去 `locks` / `session <pid>`，不能把 `OK` 误读为“没有锁等待”。
+
+---
+
+## 2. 高频用法（直接复制）
+
+```bash
+# 1. 默认紧凑视图：全局状态/等待/Top 10 来源 + 非 idle 与持锁客户端会话（按事务时长排）
+kbdiag sessions
+
+# 2. 查正在跑的慢查询（按当前/最后语句开始时长降序）
+kbdiag sessions --state active --sort query
+
+# 3. 只看真正等锁的会话（精确匹配 wait_event_type）
+kbdiag sessions --wait-type Lock
+
+# 4. 按业务应用或库快速定位
+kbdiag sessions --app demo-lock-holder
+kbdiag sessions --session-db kingbase --sql-len 0
+
+# 5. 查事务闲置泄漏（调低告警阈值立刻触发 WARN）
+kbdiag sessions --state idle-in-txn --idle-in-txn-warn 10
+
+# 6. 宽视图（展开 client:port、backend 连接存活时长、V9 queryid）+ 透视背后 SQL
+kbdiag sessions --wide --debug
+
+# 7. 机器可读全量 JSON（所有展示过滤/排序均 text-only，JSON 仅受 --limit 限制）
+kbdiag sessions --json --limit 0
 ```
 
-| 参数 | 作用 |
+| 参数 | 作用域 | 说明 |
+|---|---|---|
+| `--all` | 仅文本 | 列出全部会话（含普通 `idle` 与后台进程） |
+| `--wide` | 仅文本 | 展开 `client:port`、`backend` 连接时长与 V9 `queryid` |
+| `--sort xact\|query` | 仅文本 | 按事务时长（默认 `xact`）或当前/最后语句开始时长（`query`）降序，NULL 置后、PID 稳定打平 |
+| `--session-user U` / `--session-db D` / `--app A` | 仅文本 | 按会话所属用户、库或精确 `application_name` 过滤（不影响连接参数 `-U`/`-d`） |
+| `--state S` | 仅文本 | 按 `active`、`idle`、`idle-in-txn`（含 `aborted`）、`waiting`（任何非空闲等待）过滤 |
+| `--wait-type T` | 仅文本 | 按 `wait_event_type` 精确过滤（大小写不敏感，如 `Lock`、`IO`、`LWLock`） |
+| `--min-xact-age S` | 仅文本 | 只展示事务时长 ≥ S 秒的会话（`aborted` 事务 `xact` 为空不入选，配合 `--state idle-in-txn` 查看） |
+| `--sql-len N` | 仅文本 | SQL 宽度上限：默认**自动适配当前终端宽度**（`TIOCGWINSZ`/`COLUMNS`，非 TTY 默认 120 列），`0` 不截断（仍受 `track_activity_query_size` 限制） |
+| `--limit N` | 文本 + JSON | 最多显示/输出 N 行，默认 `50`，`0` 表示全部（拒绝负数） |
+| `--idle-in-txn-warn S` | 判定 | `idle in transaction` 超过 S 秒报 `WARN`，默认 `300`（拒绝 `NaN`/`Inf`/负数） |
+| `--debug` / `--json` / `--total-timeout` | 全局 | `--debug` 在 stderr 输出 `probe_id`/`variant`/`hash`/SQL/耗时/剩余预算；`--json` 与文本过滤同用时在 stderr 明确提示 |
+
+---
+
+## 3. 背后执行的 SQL 与生产影响
+
+运行 `kbdiag sessions --debug` 可实时核对本次二进制实际选用的 SQL 变体与 hash：
+
+- **基础采集 SQL（`probe=session.activity`）**：
+  - V8 变体：`variant=v8-base` · `hash=949340f798a1`（`queryid` 列返回 `null::text`）
+  - V9 变体：`variant=v9-queryid` · `hash=8944e6cd6432`（探测到 `sys_stat_activity.queryid` 存在时自动启用）
+
+```sql
+select pid,
+       usename::text,
+       datname::text,
+       application_name,
+       host(client_addr),
+       backend_type,
+       state,
+       backend_xid::text,
+       backend_xmin::text,
+       round(extract(epoch from now() - xact_start)::numeric, 1)::float8 as xact_age_s,
+       round(extract(epoch from now() - query_start)::numeric, 1)::float8 as query_age_s,
+       round(extract(epoch from now() - state_change)::numeric, 1)::float8 as state_age_s,
+       wait_event_type,
+       wait_event,
+       query,
+       client_port,
+       round(extract(epoch from now() - backend_start)::numeric, 1)::float8 as backend_age_s,
+       queryid::text as queryid   -- V8 变体为 null::text as queryid
+from sys_stat_activity
+where pid <> sys_backend_pid()
+order by xact_age_s desc nulls last, pid
+```
+
+- **按需有界采边 SQL（`probe=session.blockers` · `variant=bounded-lock-pids`）**：
+  - **仅当**存在 `wait_event_type = 'Lock'` 的可见会话时才执行，且最多查 **50 个去重等锁 PID**（无锁等待时 0 次额外查询；超 50 个时保留全部会话并标 `partial`；无权限时优雅降级为 `?`）：
+
+```sql
+select p, sys_blocking_pids(p)
+from unnest($1::int[]) as p
+```
+
+- **生产影响评估（Tier 0 默认低干扰）**：
+  - 单诊断连接、`default_transaction_read_only = on`、`lock_timeout = 500ms`、整命令总超时 `30s`（支持 Ctrl-C/SIGTERM 取消）。
+  - 仅读内存视图 `sys_stat_activity`，**不扫描任何业务表、不加对象表锁**；`kes8`/`kes9` 实测单次查询约 20~30ms。
+  - **备库行为**：正常可用。
+  - **权限要求**：超级用户或 `sys_monitor` 可看全量；无监控权限时他人会话被遮蔽列记入 `redacted[]`、`block` 显示 `?`、无告警时 `verdict` 为 `UNKNOWN`。
+
+---
+
+## 4. 输出怎么看与双版本验证矩阵
+
+### 实跑样例（`kes8-node1`，13 个仿真业务会话，纯 ASCII 层级排版 + 自适应终端宽度）
+
+```text
+sessions  WARN  (KingbaseES V008R006C009B0014, primary, system@local, 2026-11-29T12:44:19Z)
+
+[WARN] session.idle_in_txn  session 9025 has been idle in transaction for 839s
+  verify: kbdiag session 9025  # which locks it holds, whether it blocks anyone
+
+[OVERVIEW]
+  connected   : 13 client sessions (not counting kbdiag), 1 walsender, 5 background
+  states      : active=4, idle-in-txn=2, aborted=1, idle=6
+  wait events : Client=3, Lock=2, Timeout=2 (excl. idle Client/Activity)
+
+[BLOCKING FOCUS]
+  PID 9028   demo-lock-holder   idle in txn    (13m 59s) -> blocking 2 (9037,9040)
+  PID 9010   demo-report-svc    active         (13m 59s) -> blocking 1 (9040)
+  PID 9037   demo-lock-waiter1  active         (13m 58s) -> blocking 1 (9040) [blocked by 9028]
+
+[ACTIVE & IN-TXN SESSIONS (7)]
+  PID   APP                STATE        XACT     QUERY    STATE_AGE  WAIT                BLOCK
+  9009  demo-analytics     active       18m 39s  18m 39s  18m 39s    Timeout:PgSleep     -
+    > system/kingbase | select current_database(), pg_sleep(1800);
+  9010  demo-report-svc    active       18m 39s  18m 39s  18m 39s    Timeout:PgSleep     blocking 1
+    > system/test | /* daily settlement summary */ select count(*), pg_sleep(1800) from public.kbdiag_demo_orders where status in ('NEW', 'PAID');
+  9028  demo-lock-holder   idle in txn  18m 39s  18m 39s  18m 39s    Client:ClientRead   blocking 2
+    > system/test | update public.kbdiag_demo_orders set status = 'LOCKED' where id = 1;
+  9037  demo-lock-waiter1  active       18m 38s  18m 38s  18m 38s    Lock:transactionid  blocking 1; by 9028
+    > system/test | update public.kbdiag_demo_orders set amount = amount + 1 where id = 1;
+  9040  demo-ddl-waiter2   active       18m 37s  18m 37s  18m 37s    Lock:relation       by 9010,9028,9037
+    > system/test | alter table public.kbdiag_demo_orders add column note text;
+
+[TOP SOURCES (8 groups)]
+  COUNT  ACT  TXN  USER    DB        APP               CLIENT
+  3      0    1    system  test      demo-billing-job  local
+  3      0    0    system  test      demo-order-svc    local
+  ...
+
+[NEXT]
+  - lock blocking detected (sessions verdict only judges idle-in-txn): kbdiag locks
+  - inspect top direct blocker: kbdiag session 9028
+```
+
+- **关键列解读**：
+  - `xact` / `query` / `state_age`：分别是事务开始距今、当前/最后语句开始距今、当前状态持续时长（对 `idle in txn` 看 `state_age`；`aborted` 事务 `xact` 为 `-`）。
+  - `block`：`blocking N` 表示直接阻塞了 N 个不同会话（非完整子树，超 50 PID 采边预算时标 `blocking >=N`）；`blocked by <pids>` 表示直接被谁挡住（2PC 显示 `2PC`，不可观察显示 `?`）。
+
+### 双版本验证矩阵（2026-11-29）
+
+| 环境与构建 | 角色 / 权限 | 已验证项 | 状态 | 尚未实测项 |
+|---|---|---|---|---|
+| `kes8-node1` (`V008R006C009B0014`) | primary / `system` | 13 会话（慢 SQL、`idle in txn`、`aborted`、3 层锁链）、全部 12 旗标、`--debug` `v8-base` (`949340f798a1`)、非法参数 `64` | `passed` | 备库、`kbdiag_ro`/`sys_monitor` 三权限、50 PID 预算上限 |
+| `kes9-node1` (`V009R002C016`) | primary / `system` | `--debug` 自动命中 `v9-queryid` (`8944e6cd6432`)、19 列 JSON 契约一致、非法参数 `64` | `smoke_ok` | 非空 `queryid` 业务样本、备库、三权限矩阵 |
+
+---
+
+## 5. 看到异常下一步做什么
+
+| 观察到的信号 | 下一步命令 |
 |---|---|
-| `--all` | 列出全部会话，包括 idle 的会话和后台进程 |
-| `--limit N` | 最多显示 N 行，默认 50，`0` 表示全部 |
-| `--idle-in-txn-warn 秒` | idle in transaction 超过多少秒报 WARN，默认 300 |
-| `--json` | 输出 JSON |
-
-连接参数 `--host`、`-p`、`-d`、`-U`、`--timeout` 是全局参数，默认 `/tmp` 本地 socket、端口 54321、库 `test`、用户 `system`；密码从 `PGPASSWORD` 或 `~/.pgpass` 取。连接是只读事务，并设了 `lock_timeout`。
-
-`--all` 和 `--limit` 只影响显示：汇总和判定始终覆盖全部会话，没显示出来的会话也会报 WARN。
-
-## 默认输出
-
-现场有几个注入的会话：一个 idle in transaction 的会话持有表锁、一个读这张表的会话在等它，另一个 idle in transaction 的会话，一个在等两阶段事务的会话，还有一个 `pg_sleep(3600)`。
-
-```bash
-~/kbdiag sessions
-echo EXIT_CODE=$?
-```
-
-```text
-sessions  OK  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-27T13:35:17+08:00)
-
-connected: 8 client sessions (not counting kbdiag), 1 walsender, 7 background
-  count  user    database  application                 client
-  2      esrep   esrep     internal_rwcmgr             192.168.105.10
-  1      esrep   esrep     internal_rwcmgr             192.168.105.11
-  1      system  test      kbdiag_inj_idle_txn         local
-  1      system  test      kbdiag_inj_lock_holder      local
-  1      system  test      kbdiag_inj_lock_waiter      local
-  1      system  test      kbdiag_inj_long_query       local
-  1      system  test      kbdiag_inj_prepared_waiter  local
-
-not idle: 5
-  pid      user    database  application                 client  state                xact  query  wait             sql
-  1045715  system  test      kbdiag_inj_lock_holder      local   idle in transaction  30s   30s    -                lock table kbdiag_inj_lock in access exclusive mode;
-  1045724  system  test      kbdiag_inj_lock_waiter      local   active               30s   30s    Lock:relation    select count(*) from kbdiag_inj_lock;
-  1045809  system  test      kbdiag_inj_idle_txn         local   idle in transaction  28s   27s    -                select txid_current() as kbdiag_last, pg_sleep(1);
-  1046007  system  test      kbdiag_inj_prepared_waiter  local   active               25s   25s    Lock:relation    lock table kbdiag_inj_2pc in access exclusive mode;
-  1046088  system  test      kbdiag_inj_long_query       local   active               24s   24s    Timeout:PgSleep  select pg_sleep(3600);
-EXIT_CODE=0
-```
-
-- `connected:` 回答"连接是谁占的"：客户端会话按用户、库、应用、客户端分组计数，不算 kbdiag 自己的连接。walsender 和后台进程只在标题行里计数。`local` 是 Unix socket。
-- `not idle:` 列出在干活或开着事务的客户端会话：`active`、`idle in transaction` 等。idle 的会话和后台进程不列，要看用 `--all`。
-- 按事务时长从长到短排；没有事务的排后面，再按 PID 排。
-- `xact` 是事务时长，`query` 是当前（或上一条）语句的时长，`wait` 是等待事件，写成 `类型:事件`。`sql` 截到 60 个字符，完整 SQL 用 [`session <pid>`]({{< relref "/docs/reference/session" >}}) 看。`-` 表示空值。
-- 两个 idle in transaction 的会话都在 30 秒左右，没到默认的 300 秒，所以结论是 OK。
-
-## 报 WARN
-
-只留下 idle in transaction 的会话，把阈值降到 5 秒，免得例子要等 300 秒：
-
-```bash
-~/kbdiag sessions --idle-in-txn-warn 5
-echo EXIT_CODE=$?
-```
-
-```text
-sessions  WARN  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-27T13:37:04+08:00)
-
-[WARN] session.idle_in_txn  session 1049818 has been idle in transaction for 9s
-  verify: kbdiag session 1049818  # which locks it holds, whether it blocks anyone
-
-connected: 4 client sessions (not counting kbdiag), 1 walsender, 7 background
-  count  user    database  application          client
-  2      esrep   esrep     internal_rwcmgr      192.168.105.10
-  1      esrep   esrep     internal_rwcmgr      192.168.105.11
-  1      system  test      kbdiag_inj_idle_txn  local
-
-not idle: 2
-  pid      user    database  application          client          state                xact  query  wait  sql
-  1049818  system  test      kbdiag_inj_idle_txn  local           idle in transaction  11s   10s    -     select txid_current() as kbdiag_last, pg_sleep(1);
-  179417   esrep   esrep     internal_rwcmgr      192.168.105.10  active               0s    0s     -     SELECT n.node_id, n.type, n.upstream_node_id, n.node_name...
-EXIT_CODE=1
-```
-
-- 每个超过阈值的会话一条 finding，`verify` 行给出下一步要跑的命令。
-- `esrep` 那一行是 repmgr 自己的查询，采样时正好在跑。
-- 退出码 1 表示至少有一条 WARN。
-
-idle in transaction 放 5 分钟，不管应用怎么设计都是毛病：连接池泄漏，或者漏了 commit。300 秒是滤掉噪声的下限，不是容量线；如果 DBA 经常手工开着事务改数据，可以调高。默认阈值下 [`txn`]({{< relref "/docs/reference/txn" >}}) 也会把同一个会话报成长事务。两条回答的问题不同（"它闲着"和"事务太长"），所以都保留。
-
-## 连接是谁占的
-
-[`status`]({{< relref "/docs/reference/status" >}}) 报普通用户已经连不上时，`verify` 行指向这里。故障注入脚本占满了普通用户可用的全部连接：
-
-```bash
-~/kbdiag sessions
-echo EXIT_CODE=$?
-```
-
-```text
-sessions  OK  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-27T13:38:17+08:00)
-
-connected: 96 client sessions (not counting kbdiag), 1 walsender, 7 background
-  count  user       database  application      client
-  93     kbdiag_ro  test      kbdiag_inj_conn  127.0.0.1
-  2      esrep      esrep     internal_rwcmgr  192.168.105.10
-  1      esrep      esrep     internal_rwcmgr  192.168.105.11
-
-not idle: 0
-EXIT_CODE=0
-```
-
-汇总一眼就能看出扎堆：`kbdiag_ro` 从 `127.0.0.1` 连进来 93 个 idle 会话，应用是 `kbdiag_inj_conn`。它们都是 idle，所以 `not idle` 是空的。
-
-## 少显示几行
-
-```bash
-~/kbdiag sessions --limit 2
-echo EXIT_CODE=$?
-```
-
-```text
-sessions  OK  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-27T13:35:20+08:00)
-
-connected: 8 client sessions (not counting kbdiag), 1 walsender, 7 background
-  count  user    database  application                 client
-  2      esrep   esrep     internal_rwcmgr             192.168.105.10
-  1      esrep   esrep     internal_rwcmgr             192.168.105.11
-  1      system  test      kbdiag_inj_idle_txn         local
-  1      system  test      kbdiag_inj_lock_holder      local
-  1      system  test      kbdiag_inj_lock_waiter      local
-  1      system  test      kbdiag_inj_long_query       local
-  1      system  test      kbdiag_inj_prepared_waiter  local
-
-not idle: 5
-  pid      user    database  application             client  state                xact  query  wait           sql
-  1045715  system  test      kbdiag_inj_lock_holder  local   idle in transaction  33s   33s    -              lock table kbdiag_inj_lock in access exclusive mode;
-  1045724  system  test      kbdiag_inj_lock_waiter  local   active               33s   33s    Lock:relation  select count(*) from kbdiag_inj_lock;
-... 3 more rows not shown (use --limit 0 to show all)
-EXIT_CODE=0
-```
-
-`--limit` 裁的是 `not idle` 列表（和 `--json` 里的行），最后一行说明还有多少行没显示。汇总和判定仍然覆盖全部会话。
-
-## 全部会话
-
-```bash
-~/kbdiag sessions --all
-echo EXIT_CODE=$?
-```
-
-```text
-sessions  OK  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-27T13:34:46+08:00)
-
-connected: 3 client sessions (not counting kbdiag), 1 walsender, 7 background
-  count  user   database  application      client
-  2      esrep  esrep     internal_rwcmgr  192.168.105.10
-  1      esrep  esrep     internal_rwcmgr  192.168.105.11
-
-all: 11
-  pid     user    database  application          client          type                          state   xact  query  wait                    sql
-  3271    -       -         check pointer        -               checkpointer                  -       -     -      -                       -
-  3272    -       -         background flush     -               background writer             -       -     -      -                       -
-  3273    -       -         wal flush            -               walwriter                     -       -     -      -                       -
-  3274    -       -         auto vacuum          -               autovacuum launcher           -       -     -      -                       -
-  3279    system  kingbase  ksh writer           -               ksh writer                    idle    -     2s     -                       select pg_catalog.metric_update_timer();
-  3280    system  -         sys_ksh collector    -               ksh collector                 idle    -     -      -                       -
-  3281    system  -         logical replication  -               logical replication launcher  -       -     -      -                       -
-  3294    esrep   esrep     internal_rwcmgr      192.168.105.10  client backend                idle    -     2s     -                       SELECT n.node_id as nodeId, n.type as nodeType, n.upstrea...
-  179417  esrep   esrep     internal_rwcmgr      192.168.105.10  client backend                idle    -     2s     -                       SELECT pg_catalog.pg_is_in_recovery()
-  759699  esrep   esrep     internal_rwcmgr      192.168.105.11  client backend                idle    -     2s     -                       SELECT state,sync_state FROM pg_stat_replication where ap...
-  903372  esrep   -         node2                192.168.105.11  walsender                     active  -     -      Activity:WalSenderMain  -
-EXIT_CODE=0
-```
-
-`--all` 把 idle 的会话和后台进程也列出来，并多一列 `type`（`backend_type`）。walsender 是到备库的复制连接。
-
-## 权限不足
-
-用没有监控角色的 `kbdiag_ro` 连接，注入的会话还在：
-
-```bash
-PGPASSWORD=... ~/kbdiag --host 127.0.0.1 -U kbdiag_ro sessions
-echo EXIT_CODE=$?
-```
-
-```text
-sessions  UNKNOWN  (KingbaseES V008R006C009B0014, primary, kbdiag_ro@remote, 2026-09-27T13:35:25+08:00)
-
-connected: 1 walsender, 15 hidden
-  count  user    database  application                 client
-  3      esrep   esrep     internal_rwcmgr             ?
-  1      -       -         auto vacuum                 ?
-  1      -       -         background flush            ?
-  1      -       -         check pointer               ?
-  1      -       -         wal flush                   ?
-  1      system  -         logical replication         ?
-  1      system  -         sys_ksh collector           ?
-  1      system  kingbase  -                           ?
-  1      system  test      kbdiag_inj_idle_txn         ?
-  1      system  test      kbdiag_inj_lock_holder      ?
-  1      system  test      kbdiag_inj_lock_waiter      ?
-  1      system  test      kbdiag_inj_long_query       ?
-  1      system  test      kbdiag_inj_prepared_waiter  ?
-
-not idle: 0 visible, 15 hidden
-redacted: 15 rows of session.activity hide state, backend_type, client_addr, ages, wait, query (insufficient_privilege; grant sys_monitor)
-EXIT_CODE=3
-```
-
-- 这个账号看不到别人会话的状态、类型、客户端地址、各项时长、等待事件和 SQL，分不出会话是在干活、idle 还是后台进程，所以不说它们是 idle：15 个全算 `hidden`，照样按用户、库、应用计进汇总。
-- `?` 是这个账号看不到的值，`-` 是空值。
-- 这些会话判不了，所以结论是 UNKNOWN、退出码 3，而不是 OK。`redacted` 行写明了被遮蔽的列和解决办法：授予 `sys_monitor`。
-- 会话自己关掉 `track_activities`（`SET` 或 `ALTER ROLE ... SET`）时，状态显示 `disabled`。它照样列出，但时长显示 `?`：服务器里留的是旧值。它同样让结论变成 UNKNOWN，原因是 `track_activities_off`。
-
-## JSON
-
-`--json` 总是包含全部会话（包括 idle 的会话和后台进程），值是原始值：时长以秒计，SQL 是完整的。格式见[读懂一次真实结果]({{< relref "/docs/get-started/reading-results" >}})。
-
-## 退出码
-
-| 退出码 | 含义 |
-|---|---|
-| 0 | OK |
-| 1 | WARN：有会话 idle in transaction 太久 |
-| 3 | UNKNOWN：有会话没采到或看不到 |
-| 64 | 用法错误 |
-| 69 | 连不上数据库 |
-
-[返回使用手册]({{< relref "/docs/reference" >}})
+| 出现 `blocking N` 或 `blocked by ...` | `kbdiag locks`（看全局阻塞关系）或 `kbdiag session <持锁pid>`（看完整保留 SQL 与持锁明细） |
+| 出现 `session.idle_in_txn` 告警（WARN） | `kbdiag session <pid>` 核对持锁与 SQL，再运行 `kbdiag txn` 评估对 `xmin` 视界的影响 |
+| 大量 `active` 堆在某类等待事件 | `kbdiag waits` 看全局等待分布，或 `kbdiag sessions --wait-type <类型>` 筛出具体会话 |
+| 连接数逼近上限 | `kbdiag status` 看可用连接水位与主备状态 |

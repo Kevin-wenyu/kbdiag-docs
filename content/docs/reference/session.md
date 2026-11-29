@@ -1,258 +1,129 @@
 ---
-title: "session: one session"
-description: "One session: its full SQL, what it waits for, whom it blocks and which locks it holds."
+title: "session: overview and PID drill-down"
+description: "Survey active sessions, then inspect one PID's SQL, waits, locks and execution progress."
 weight: 20
 ---
 
-Captured on 2026-09-27 (UTC+08) on a local KingbaseES V008R006C009B0014 primary, database `test`, using `~/kbdiag` built from Go source commit `93bf65d` (static linux/amd64 binary). This is lab evidence, not production validation. The sessions in the examples were created by fault-injection scripts: 1045715 holds an exclusive lock on table `kbdiag_inj_lock` idle in transaction, 1045724 waits for it, and 1045809 is a second session idle in transaction. PIDs, counts and timings belong to this capture only.
+> **Live evidence (2026-11-29)**: V8/V9 real S1–S6, S8 and S9 fault injection and controlled stress completed; S7 permissions/compatibility were separately verified read-only. Section 4 is node-specific: primary injections are not credited to standbys. Excerpts preserve actual PIDs/counters, with sensitive values sanitized; snapshot values are not fixed thresholds.
 
-## Usage
+---
 
-```text
-kbdiag session <pid> [--lock-wait-warn SECONDS] [--idle-in-txn-warn SECONDS] [--json]
-```
+## 1. When to run (scope & boundaries)
 
-| Option | Effect |
-|---|---|
-| `<pid>` | PID of the session to show; required |
-| `--lock-wait-warn SECONDS` | WARN when waiting for a lock longer than this; default 10 |
-| `--idle-in-txn-warn SECONDS` | WARN when idle in transaction longer than this; default 300 |
-| `--json` | Print JSON |
+After `sessions` or `lock` identifies a PID, use `session <pid>` for a snapshot of its identity, current/last SQL, waits, held/requested locks, and execution progress when available. It observes state; it does not cancel sessions or execute SQL.
 
-Connection options are the same as for [`sessions`]({{< relref "/docs/reference/sessions" >}}). The thresholds and findings are the same as those of `sessions` and [`locks`]({{< relref "/docs/reference/locks" >}}).
+Use `kbdiag waits` for wait distributions, `kbdiag progress` for operation phases, `kbdiag lock --tree` for lock chains, and `kbdiag txn` for the xmin horizon. Snapshots change, and a PID may end before collection.
 
-## A session waiting for a lock
+---
+
+## 2. Common recipes
 
 ```bash
-~/kbdiag session 1045724
-echo EXIT_CODE=$?
+kbdiag session
+kbdiag session --wide
+kbdiag session 12345
+kbdiag session 12345 --json
+kbdiag waits
+kbdiag progress
 ```
+
+`session` without a PID is the overview (alias `sessions`); `session <pid>` drills into one backend. `session waits` and `session progress` are instance-level views. Use global connection flags such as `--host`, `-p`, `-U` and `-d` for the target instance.
+
+---
+
+## 3. SQL executed & production impact
+
+The command reads activity, lock and available progress views. It does not scan application tables or execute the session's SQL. The diagnostic connection is read-only and bounded by the command budget; privilege-masked fields must not be interpreted as empty values. `--debug` exposes SQL templates and collection metadata.
+
+Waits and progress come from separate views. Progress appears only while a supported operation is running and a corresponding server row is available. Slow SQL never triggers an automatic `EXPLAIN`.
+
+---
+
+## 4. Reading the output & dual-version validation matrix
+
+Check PID, user/database, state and statement first, then inspect waits, locks and progress phase. `idle in transaction` means the transaction remains open while the session is idle. Check locks to determine blocking and `txn` to investigate an old xmin horizon.
+
+| Node | Validation | Exact build / tested scope |
+|---|---|---|
+| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; S1: holder/DDL detail and waits; lock findings WARN/1 while short session overview stays OK/0. S2 holder and S9 load observed. V8 active correlation explicitly unavailable: no activity queryid. |
+| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; Prior session/waits/progress smoke retained; no standby blocker injection. S2 standby role behavior is verified by txn. |
+| KES V9 primary | `passed` | `KingbaseES V009R002C016`; S1: holder/DDL detail and waits; lock findings WARN/1 while short session overview stays OK/0. S2 holder and S9 load observed. V9 negative queryid matched the live active PID. |
+| KES V9 standby | `passed` | `KingbaseES V009R002C016`; Prior session/waits/progress smoke retained; no standby blocker injection. S2 standby role behavior is verified by txn. |
+
+
+### 4.1 Real output examples and evidence scope
+
+Sources are clean captures under local `/tmp/kbdiag-live-examples/v8/` and `v9/`, cross-checked with JSON and exit codes. Integrated code baseline: `ca116f2` (contains `a5ecce8` and `8ffcefb`). Excerpts select relevant sections; values are not invented and untested fault branches are not marked passed.
+
+**V8 live excerpt** — `v8/s1-holder.txt`, code `a5ecce8`.
 
 ```text
-session  WARN  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-27T13:35:22+08:00)
+session  WARN  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321, 2026-11-29T15:34:07Z)
 
-[WARN] lock.waiting  session 1045724 has waited 35s for AccessShareLock on public.kbdiag_inj_lock, blocked by 1045715
-  verify: kbdiag session 1045715  # what the blocking session is doing
+[WARN] lock.waiting  session 28438 has waited 17s for AccessExclusiveLock on kb_s1.blocked, blocked by 28415
 
-session 1045724
+[SESSION 28415]
   user         system
   database     test
-  application  kbdiag_inj_lock_waiter
+  application  kbdiag_s1_A
   client       local
   type         client backend
-  state        active  (for 35s)
-  xact         35s
-  query        35s
-  wait         Lock:relation
-  xid / xmin   - / 6343
-
-sql
-  select count(*) from kbdiag_inj_lock;
-
-waiting for: 1
-  object                  wants            waited  blocked by
-  public.kbdiag_inj_lock  AccessShareLock  35s     1045715
-
-blocking: 0
-
-holds: 0
-EXIT_CODE=1
-```
-
-- The block at the top says who the session is (user, database, application, client, type) and what it does: its state and how long it has been in it, the transaction and statement ages, the wait event, and its transaction id and snapshot xmin.
-- `sql` is the statement in full, with its line breaks. This is the only command that shows the whole SQL. For an idle session the heading reads `last sql`, since that statement has finished.
-- `waiting for` is the lock it wants, how long it has waited and who blocks it directly.
-- It has waited 35 seconds, over the default 10, so there is a `lock.waiting` WARN and the exit code is 1. The `verify` line points at the blocker.
-- `waited` is measured from the session's last state change, so it can overstate the wait a little, never understate it.
-
-## The blocking session
-
-```bash
-~/kbdiag session 1045715
-echo EXIT_CODE=$?
-```
-
-```text
-session  WARN  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-27T13:35:21+08:00)
-
-[WARN] lock.waiting  session 1045724 has waited 34s for AccessShareLock on public.kbdiag_inj_lock, blocked by 1045715
-
-session 1045715
-  user         system
-  database     test
-  application  kbdiag_inj_lock_holder
-  client       local
-  type         client backend
-  state        idle in transaction  (for 34s)
-  xact         34s
-  query        34s
+  backend      17s
+  state        idle in transaction  (for 17s)
+  xact         17s
+  query        17s
   wait         -
-  xid / xmin   6343 / -
+  xid / xmin   1661 / -
 
-last sql
-  lock table kbdiag_inj_lock in access exclusive mode;
+[LAST SQL]
+  UPDATE kb_s1.blocked SET v=v+1 WHERE id=1;
 
-waiting for: 0
+[BLOCKING (1)]
+  PID 28438 | APP kbdiag_s1_B | kb_s1.blocked | AccessExclusiveLock | waited 17s
+    > system/test | ALTER TABLE kb_s1.blocked ADD COLUMN extra int;
 
-blocking: 1
-  pid      object                  wants            waited
-  1045724  public.kbdiag_inj_lock  AccessShareLock  34s
-
-holds: 1
-  object                  mode
-  public.kbdiag_inj_lock  AccessExclusiveLock
-EXIT_CODE=1
+[HOLDS (2)]
+  object              mode
+  kb_s1.blocked       RowExclusiveLock
+  kb_s1.blocked_pkey  RowExclusiveLock
 ```
 
-- `blocking` lists the sessions waiting for locks this session holds. `holds` lists its locks.
-- Every transaction holds its own `virtualxid` and `transactionid` locks; they are left out of `holds` unless someone waits for a lock of that type. The xid is in the block at the top.
-- A row lock is labelled with its type, for example `public.t (tuple)`, so it is not read as a table lock.
-- The WARN is the waiter's `lock.waiting`: it says this session has been blocking another for 34 seconds, which is this session's problem. It has no `verify` line, since it would point back here.
-- The session has been idle in transaction for 34 seconds: it took the lock and never committed. Its own `session.idle_in_txn` would come at 300 seconds.
-
-## Idle in transaction
-
-With the threshold lowered to 10 seconds:
-
-```bash
-~/kbdiag session 1045809 --idle-in-txn-warn 10
-echo EXIT_CODE=$?
-```
+**V9 live excerpt** — `v9/s6-live-session.txt`, code `8ffcefb`.
 
 ```text
-session  WARN  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-27T13:35:23+08:00)
+session  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321, 2026-11-29T15:35:44Z)
 
-[WARN] session.idle_in_txn  session 1045809 has been idle in transaction for 32s
-
-session 1045809
+[SESSION 35128]
   user         system
   database     test
-  application  kbdiag_inj_idle_txn
+  application  kbdiag_s1_sql
   client       local
   type         client backend
-  state        idle in transaction  (for 33s)
-  xact         35s
-  query        34s
-  wait         -
-  xid / xmin   6344 / -
+  backend      8s
+  state        active  (for 8s)
+  xact         8s
+  query        8s
+  wait         Timeout:SysSleep
+  xid / xmin   - / 2197
+  queryid  -7832994552598117597
 
-last sql
-  select txid_current() as kbdiag_last, pg_sleep(1);
+[SQL]
+  select pg_sleep(90), 123456789;
 
-waiting for: 0
-
-blocking: 0
-
-holds: 0
-EXIT_CODE=1
+[NEXT]
+  kbdiag locks  # global blocking picture
+  kbdiag txn  # transaction horizon and prepared transactions
 ```
 
-The session has a transaction id but holds no lock others want, so `holds` is empty. What it holds back is the vacuum horizon; see [`txn`]({{< relref "/docs/reference/txn" >}}).
+The lab used 2c4g VMs and four paced clients for 28 seconds. No disk filling, connection saturation, large lock storm, long soak, live wraparound or expiry fault was attempted. These paths remain not_run or L1/L2_only; system-account injection does not replace the separate S7 permission matrix.
 
-## Insufficient privilege
+---
 
-Connect as `kbdiag_ro`, which has no monitoring role, and look at the blocker:
+## 5. What to do next
 
-```bash
-PGPASSWORD=... ~/kbdiag --host 127.0.0.1 -U kbdiag_ro session 1045715
-echo EXIT_CODE=$?
-```
-
-```text
-session  UNKNOWN  (KingbaseES V008R006C009B0014, primary, kbdiag_ro@remote, 2026-09-27T13:35:28+08:00)
-
-session 1045715
-  user         system
-  database     test
-  application  kbdiag_inj_lock_holder
-  client       ?
-  type         ?
-  state        ?
-  xact         ?
-  query        ?
-  wait         ?
-  xid / xmin   6343 / -
-
-sql
-  ?
-
-waiting for: 0
-
-blocking: 1
-  pid      object                  wants            waited
-  1045724  public.kbdiag_inj_lock  AccessShareLock  ?
-
-holds: 1
-  object                  mode
-  public.kbdiag_inj_lock  AccessExclusiveLock
-redacted: 1 row of session.activity hides state, backend_type, client_addr, ages, wait, query (insufficient_privilege; grant sys_monitor)
-redacted: 1 row of lock.list hides wait (insufficient_privilege; grant sys_monitor)
-EXIT_CODE=3
-```
-
-- User, database and application are visible, and so are the transaction id and xmin. State, times, client, type, wait and SQL show `?`.
-- Locks and who blocks whom are visible; how long the other session has waited is not.
-- The session cannot be judged, so the verdict is UNKNOWN with exit code 3. Grant `sys_monitor` to see everything.
-
-## No such session
-
-```bash
-~/kbdiag session 999999
-echo EXIT_CODE=$?
-```
-
-```text
-kbdiag: no session with pid 999999 (it may have ended)
-session  UNKNOWN  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-27T13:34:46+08:00)
-
-session 999999: not found (it may have ended)
-EXIT_CODE=3
-```
-
-When the PID is not found (it may have ended), a note goes to standard error, the verdict is UNKNOWN and the exit code 3. Omitting the PID is a usage error, exit code 64.
-
-## JSON
-
-`--json` carries the activity row and the lock rows the text is built from, with raw values: times in seconds and every lock row, including `virtualxid`. The `lock.waiting` finding of the waiter above, with the fields scripts can use:
-
-```json
-{
-  "id": "lock.waiting",
-  "level": "WARN",
-  "symptom": "session 1045724 has waited 37s for AccessShareLock on public.kbdiag_inj_lock, blocked by 1045715",
-  "evidence": [
-    {
-      "probe_id": "lock.list",
-      "fields": {
-        "blocker_pids": [
-          1045715
-        ],
-        "lock_mode": "AccessShareLock",
-        "relation": "public.kbdiag_inj_lock",
-        "wait_s": 37.3,
-        "waiter_pid": 1045724
-      }
-    }
-  ],
-  "cause": null,
-  "next": [
-    {
-      "kind": "verify",
-      "command": "kbdiag session 1045715",
-      "note": "what the blocking session is doing"
-    }
-  ]
-}
-```
-
-## Exit codes
-
-| Code | Meaning |
+| Signal | Next step |
 |---|---|
-| 0 | OK |
-| 1 | WARN: a lock wait or idle in transaction over its threshold |
-| 3 | UNKNOWN: no such session, or data not collected or not visible |
-| 64 | Usage error |
-| 69 | Cannot connect |
-
-[Back to the manual]({{< relref "/docs/reference" >}})
+| Session waits for a lock | `kbdiag lock --tree` to inspect the full blocking chain |
+| Waits cluster around an event | `kbdiag waits` to inspect the distribution |
+| Operation reports a phase | `kbdiag progress` to inspect phase and remaining work |
+| Long transaction or old xmin | `kbdiag txn` to inspect active and prepared transactions |
