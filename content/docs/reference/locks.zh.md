@@ -4,7 +4,7 @@ description: "查看锁等待、阻塞树和 DDL 队列前置者。"
 weight: 30
 ---
 
-> **证据基线**：命令行为以 2.0 代码为准；V8/V9 barn 实机验收尚未完成，当前验证级别为 **L1/L2_only**。示例用于说明用法，不表示实机已通过。
+> **证据基线**：已在 barn 的 KES V8/V9 主备节点完成命令 smoke test；精确 build、实测范围和未覆盖分支见第 4 节。仅将明确列出的命令路径标为 `passed`；未覆盖场景仍为 `L1/L2_only` 或 `not_applicable`。
 
 ---
 
@@ -41,10 +41,12 @@ kbdiag lock --tree --limit 100
 
 从树的根部找直接 blocker，再沿 waiter 分支看影响范围。若 DDL waiter 排在队列中较早位置，继续查它前面的请求；“当前没有持锁者”不等于后续请求不会被队列顺序挡住。`lock <pid>` 可补充该 PID 的局部锁信息。
 
-| 环境 | 验证状态 | 说明 |
+| 节点 | 验证状态 | 精确 build / 实测范围 |
 |---|---|---|
-| KES V8 | `L1/L2_only` | 尚无本任务对应的 barn 实机验收结果 |
-| KES V9 | `L1/L2_only` | 尚无本任务对应的 barn 实机验收结果 |
+| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; 实机 `lock`、`lock --tree` 通过（exit 0）；未注入 DDL waiter 前置队列场景（`L1/L2_only`）。 |
+| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; 实机 `lock`、`lock --tree` 通过（exit 0）；未注入 DDL waiter 前置队列场景（`L1/L2_only`）。 |
+| KES V9 primary | `passed` | `KingbaseES V009R002C016`; 实机 `lock`、`lock --tree` 通过（exit 0）；未注入 DDL waiter 前置队列场景（`L1/L2_only`）。 |
+| KES V9 standby | `passed` | `KingbaseES V009R002C016`; 实机 `lock`、`lock --tree` 通过（exit 0）；未注入 DDL waiter 前置队列场景（`L1/L2_only`）。 |
 
 ---
 

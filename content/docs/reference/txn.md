@@ -4,7 +4,7 @@ description: "Find long transactions, prepared transactions and clues to the old
 weight: 200
 ---
 
-> **Evidence baseline**: 2.0 code and L1/L2 tests; KES V8/V9 barn live acceptance is pending, so both are **L1/L2_only**.
+> **Evidence baseline**: Command smoke tests ran on barn KES V8/V9 primaries and standbys; section 4 lists exact builds, tested paths and untested branches. Only listed paths are marked `passed`; untested scenarios remain `L1/L2_only` or `not_applicable`.
 
 ---
 
@@ -40,11 +40,13 @@ Prepared transactions on the primary are explicitly `not_applicable` from a stan
 
 Distinguish active transactions from prepared, unfinished 2PC. The oldest xid/xmin is a clue to what may hold back vacuum; inspect owner, database, age and transaction identity, then compare slot and session state. No visible row does not prove full privileges.
 
-| Environment | Validation | Notes |
+| Node | Validation | Exact build / tested scope |
 |---|---|---|
-| KES V8 | `L1/L2_only` | Barn live acceptance pending |
-| KES V9 | `L1/L2_only` | Barn live acceptance pending; 64-bit xid is capability-aware |
-| Standby / prepared portion | `not_applicable` | Primary 2PC is not visible on the standby |
+| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; Live `txn` passed (exit 0); no prepared transaction or extreme horizon case was injected (`L1/L2_only`). |
+| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; Live `txn` passed (exit 0); the prepared-transaction probe was `not_applicable` on standby. |
+| KES V9 primary | `passed` | `KingbaseES V009R002C016`; Live `txn` passed (exit 0); 8-byte xid capability was identified, but a wraparound edge case was not injected (`L1/L2_only`). |
+| KES V9 standby | `passed` | `KingbaseES V009R002C016`; Live `txn` passed (exit 0); the prepared-transaction probe was `not_applicable` on standby; 8-byte xid edge cases remain `L1/L2_only`. |
+| Standby / prepared portion | `not_applicable` | Primary 2PC rows are not visible on a standby; this probe status was observed live. |
 
 ---
 

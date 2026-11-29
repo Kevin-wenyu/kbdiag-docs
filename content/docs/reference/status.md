@@ -4,7 +4,7 @@ description: "Quickly inspect role, replication, uptime, connections, database s
 weight: 5
 ---
 
-> **Evidence baseline**: 2.0 code and L1/L2 tests; KES V8/V9 barn live acceptance is pending, both marked **L1/L2_only**.
+> **Evidence baseline**: Command smoke tests ran on barn KES V8/V9 primaries and standbys; section 4 lists exact builds, tested paths and untested branches. Only listed paths are marked `passed`; untested scenarios remain `L1/L2_only` or `not_applicable`.
 
 ---
 
@@ -40,11 +40,13 @@ Exhausted ordinary-user connections raise FAIL. A standby with no receiver, a no
 
 Confirm version, `database_mode`, role and endpoint first. Then review connection headroom, replication, uptime, database sizes and free disk. `OK` only means these two rules did not fire; it does not certify locks, transactions or archiving.
 
-| Environment | Validation | Notes |
+| Node | Validation | Exact build / tested scope |
 |---|---|---|
-| KES V8 | `L1/L2_only` | Barn live acceptance pending |
-| KES V9 | `L1/L2_only` | Barn live acceptance pending |
-| Remote disk probe | `not_applicable` | Cannot read target host's local statfs |
+| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; Live `status` smoke test passed (exit 0); `--json status` parsed and `--debug status` emitted identify/probe metadata. Ordinary-user connection failure and a standby that stops receiving WAL were not induced (`L1/L2_only`). |
+| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; Live `status` smoke test passed (exit 0); `--json status` parsed and `--debug status` emitted identify/probe metadata. Ordinary-user connection failure and a standby that stops receiving WAL were not induced (`L1/L2_only`). |
+| KES V9 primary | `passed` | `KingbaseES V009R002C016`; Live `status` smoke test passed (exit 0). Ordinary-user connection failure and a standby that stops receiving WAL were not induced (`L1/L2_only`). |
+| KES V9 standby | `passed` | `KingbaseES V009R002C016`; Live `status` smoke test passed (exit 0). Ordinary-user connection failure and a standby that stops receiving WAL were not induced (`L1/L2_only`). |
+| Remote disk probe | `not_applicable` | Cannot read the target host’s local statfs. |
 
 ---
 

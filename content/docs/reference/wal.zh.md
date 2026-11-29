@@ -4,7 +4,7 @@ description: "排查 WAL 规模与保留、归档积压和 checkpoint/bgwriter �
 weight: 205
 ---
 
-> **证据基线**：2.0 代码与 L1/L2 测试；KES V8/V9 barn 实机验收待完成，均为 **L1/L2_only**。
+> **证据基线**：已在 barn 的 KES V8/V9 主备节点完成命令 smoke test；精确 build、实测范围和未覆盖分支见第 4 节。仅将明确列出的命令路径标为 `passed`；未覆盖场景仍为 `L1/L2_only` 或 `not_applicable`。
 
 ---
 
@@ -41,11 +41,13 @@ kbdiag wal --json
 
 WAL 大小与 `max_wal_size`、`wal_keep_segments`、归档状态和 slot 保留一起看。`.ready` 持续积压且最后失败晚于成功（或从未成功）时，检查 archive command 和服务器日志。checkpoint/bgwriter 对照 `buffers_checkpoint`、`buffers_clean`、`buffers_backend`、`maxwritten_clean`，并考虑运行时长与 reset 窗口。
 
-| 环境 | 验证状态 | 说明 |
+| 节点 | 验证状态 | 精确 build / 实测范围 |
 |---|---|---|
-| KES V8 | `L1/L2_only` | barn 实机验收待完成 |
-| KES V9 | `L1/L2_only` | barn 实机验收待完成 |
-| standby checkpoint | `not_applicable` 差异说明 | 展示 restartpoint attempts，不套主库比例 |
+| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; 实机 `wal`、`wal archive`、`wal checkpoint` 通过（exit 0）；未注入归档积压或 checkpoint 压力场景（`L1/L2_only`）。 |
+| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; 实机 `wal`、`wal archive`、`wal checkpoint` 通过（exit 0）；未注入归档积压或 checkpoint 压力场景（`L1/L2_only`）。 |
+| KES V9 primary | `passed` | `KingbaseES V009R002C016`; 实机 `wal`、`wal archive`、`wal checkpoint` 通过（exit 0）；未注入归档积压或 checkpoint 压力场景（`L1/L2_only`）。 |
+| KES V9 standby | `passed` | `KingbaseES V009R002C016`; 实机 `wal`、`wal archive`、`wal checkpoint` 通过（exit 0）；未注入归档积压或 checkpoint 压力场景（`L1/L2_only`）。 |
+| standby checkpoint | `passed` | 命令已运行；输出展示 restartpoint attempts，不套用主库比例。 |
 
 ---
 

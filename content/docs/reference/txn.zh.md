@@ -4,7 +4,7 @@ description: "找出长事务、prepared 事务及持有最老 xmin 的线索。
 weight: 200
 ---
 
-> **证据基线**：2.0 代码与 L1/L2 测试；KES V8/V9 barn 实机验收待完成，均标 **L1/L2_only**。
+> **证据基线**：已在 barn 的 KES V8/V9 主备节点完成命令 smoke test；精确 build、实测范围和未覆盖分支见第 4 节。仅将明确列出的命令路径标为 `passed`；未覆盖场景仍为 `L1/L2_only` 或 `not_applicable`。
 
 ---
 
@@ -40,11 +40,13 @@ kbdiag txn --json
 
 区分活动事务和已 prepare 但尚未结束的 2PC。最老 xid/xmin 是可能压住 vacuum horizon 的线索；检查 owner、database、年龄和 transaction 标识，并结合 replication slot、会话状态排查。没有可见记录不等于具备完整权限。
 
-| 环境 | 验证状态 | 说明 |
+| 节点 | 验证状态 | 精确 build / 实测范围 |
 |---|---|---|
-| KES V8 | `L1/L2_only` | barn 实机验收待完成 |
-| KES V9 | `L1/L2_only` | barn 实机验收待完成；64 位 xid 按能力处理 |
-| standby / prepared 部分 | `not_applicable` | 主库 2PC 不会出现在备库视图 |
+| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; 实机 `txn` 通过（exit 0）；未注入 prepared 事务或极端 horizon 场景（`L1/L2_only`）。 |
+| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; 实机 `txn` 通过（exit 0）；备库的 prepared-transaction probe 为 `not_applicable`。 |
+| KES V9 primary | `passed` | `KingbaseES V009R002C016`; 实机 `txn` 通过（exit 0）；识别到 8 字节 xid 能力，但未注入 wraparound 边界（`L1/L2_only`）。 |
+| KES V9 standby | `passed` | `KingbaseES V009R002C016`; 实机 `txn` 通过（exit 0）；备库 prepared-transaction probe 为 `not_applicable`；8 字节 xid 边界仍为 `L1/L2_only`。 |
+| standby / prepared 部分 | `not_applicable` | 主库 2PC 不会出现在备库视图；本次备库 probe 确认此状态。 |
 
 ---
 

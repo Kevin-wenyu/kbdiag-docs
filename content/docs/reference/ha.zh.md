@@ -4,7 +4,7 @@ description: "查看复制、槽和 repmgr 集群元数据，并核实当前连�
 weight: 185
 ---
 
-> **证据基线**：2.0 功能以代码与 L1/L2 测试为基线；KES V8/V9 barn 实机验收尚未完成，当前为 **L1/L2_only**。
+> **证据基线**：已在 barn 的 KES V8/V9 主备节点完成命令 smoke test；精确 build、实测范围和未覆盖分支见第 4 节。仅将明确列出的命令路径标为 `passed`；未覆盖场景仍为 `L1/L2_only` 或 `not_applicable`。
 
 ---
 
@@ -42,10 +42,12 @@ kbdiag -d esrep ha cluster
 
 先确认输出显示的连接数据库，再读当前节点角色、上/下游状态、同步候选数、LSN 差和槽。延迟值只描述采样数据，没有统一故障阈值；`not_applicable` 表示角色不适用，不等于采集失败。
 
-| 环境 | 验证状态 | 说明 |
+| 节点 | 验证状态 | 精确 build / 实测范围 |
 |---|---|---|
-| KES V8 | `L1/L2_only` | barn 实机验收待完成 |
-| KES V9 | `L1/L2_only` | barn 实机验收待完成 |
+| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; 实机 `ha`、`ha repl`、`ha slots`、`ha cluster` 通过（exit 0）；`ha cluster` 显示 `db=esrep`。`repmgrd` inactive 时，主库 fallback 根据唯一 active primary 识别 node1。 |
+| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; 实机 `ha`、`ha repl`、`ha slots`、`ha cluster` 通过（exit 0）；`ha cluster` 显示 `db=esrep`。 |
+| KES V9 primary | `passed` | `KingbaseES V009R002C016`; 实机 `ha`、`ha repl`、`ha slots`、`ha cluster` 通过（exit 0）；`ha cluster` 显示 `db=esrep`。`repmgrd` inactive 时，主库 fallback 根据唯一 active primary 识别 node1。 |
+| KES V9 standby | `passed` | `KingbaseES V009R002C016`; 实机 `ha`、`ha repl`、`ha slots`、`ha cluster` 通过（exit 0）；`ha cluster` 显示 `db=esrep`。 |
 
 ---
 

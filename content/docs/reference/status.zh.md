@@ -4,7 +4,7 @@ description: "快速查看角色、复制、启动时间、连接、数据库大
 weight: 5
 ---
 
-> **证据基线**：2.0 代码与 L1/L2 测试；KES V8/V9 barn 实机验收待完成，当前均为 **L1/L2_only**。
+> **证据基线**：已在 barn 的 KES V8/V9 主备节点完成命令 smoke test；精确 build、实测范围和未覆盖分支见第 4 节。仅将明确列出的命令路径标为 `passed`；未覆盖场景仍为 `L1/L2_only` 或 `not_applicable`。
 
 ---
 
@@ -40,11 +40,13 @@ kbdiag --host 127.0.0.1 -U monitor status
 
 先核对版本、`database_mode`、角色和连接目标；然后看连接可用数、复制状态、uptime、数据库大小和磁盘剩余空间。`OK` 只代表上述两条没有触发，不代表锁、事务或归档均正常。
 
-| 环境 | 验证状态 | 说明 |
+| 节点 | 验证状态 | 精确 build / 实测范围 |
 |---|---|---|
-| KES V8 | `L1/L2_only` | barn 实机验收待完成 |
-| KES V9 | `L1/L2_only` | barn 实机验收待完成 |
-| 远程磁盘 probe | `not_applicable` | 无法读取目标主机本地 statfs |
+| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; 实机 `status` smoke test 通过（exit 0）；`--json status` 可解析，`--debug status` 输出 identify/probe 元数据。未注入普通用户无法连接或备库停止接收 WAL 的场景（`L1/L2_only`）。 |
+| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; 实机 `status` smoke test 通过（exit 0）；`--json status` 可解析，`--debug status` 输出 identify/probe 元数据。未注入普通用户无法连接或备库停止接收 WAL 的场景（`L1/L2_only`）。 |
+| KES V9 primary | `passed` | `KingbaseES V009R002C016`; 实机 `status` smoke test 通过（exit 0）。未注入普通用户无法连接或备库停止接收 WAL 的场景（`L1/L2_only`）。 |
+| KES V9 standby | `passed` | `KingbaseES V009R002C016`; 实机 `status` smoke test 通过（exit 0）。未注入普通用户无法连接或备库停止接收 WAL 的场景（`L1/L2_only`）。 |
+| 远程磁盘 probe | `not_applicable` | 无法读取目标主机本地 statfs。 |
 
 ---
 

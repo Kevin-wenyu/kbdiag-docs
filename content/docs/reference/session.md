@@ -4,7 +4,7 @@ description: "Inspect one PID's SQL, wait events, locks and execution progress."
 weight: 20
 ---
 
-> **Evidence baseline**: Features and fields follow 2.0 code. V8/V9 barn live acceptance is pending; the current validation level is **L1/L2_only**. Commands below illustrate usage and do not claim live validation.
+> **Evidence baseline**: Command smoke tests ran on barn KES V8/V9 primaries and standbys; section 4 lists exact builds, tested paths and untested branches. Only listed paths are marked `passed`; untested scenarios remain `L1/L2_only` or `not_applicable`.
 
 ---
 
@@ -41,10 +41,12 @@ Waits and progress come from separate views. Progress appears only while a suppo
 
 Check PID, user/database, state and statement first, then inspect waits, locks and progress phase. `idle in transaction` means the transaction remains open while the session is idle. Check locks to determine blocking and `txn` to investigate an old xmin horizon.
 
-| Environment | Validation | Notes |
+| Node | Validation | Exact build / tested scope |
 |---|---|---|
-| KES V8 | `L1/L2_only` | No barn live acceptance result for this task yet |
-| KES V9 | `L1/L2_only` | No barn live acceptance result for this task yet |
+| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; Live `session`, `session waits` and `session progress` passed (exit 0). Privilege spot-check: `system` is a `sys_monitor` member with no redactions; `kbdiag_ro` is not a member and receives masked session fields. |
+| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; Live `session`, `session waits` and `session progress` passed (exit 0); no special blocker scenario was injected (`L1/L2_only`). |
+| KES V9 primary | `passed` | `KingbaseES V009R002C016`; Live `session`, `session waits` and `session progress` passed (exit 0). Privilege spot-check: `system` is a `sys_monitor` member with no redactions; `kbdiag_ro` is not a member and receives masked session fields. |
+| KES V9 standby | `passed` | `KingbaseES V009R002C016`; Live `session`, `session waits` and `session progress` passed (exit 0); no special blocker scenario was injected (`L1/L2_only`). |
 
 ---
 

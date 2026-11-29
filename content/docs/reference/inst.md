@@ -4,7 +4,7 @@ description: "Inspect full server version/mode, pending_restart parameters and l
 weight: 210
 ---
 
-> **Evidence baseline**: 2.0 code and L1/L2 tests; KES V8/V9 barn live acceptance is pending, both marked **L1/L2_only**.
+> **Evidence baseline**: Command smoke tests ran on barn KES V8/V9 primaries and standbys; section 4 lists exact builds, tested paths and untested branches. Only listed paths are marked `passed`; untested scenarios remain `L1/L2_only` or `not_applicable`.
 
 ---
 
@@ -41,10 +41,12 @@ The summary exposes full version and mode for capability awareness. Each node re
 
 Confirm full version, role and mode first. `pending_restart=true` means the running server has not adopted a setting requiring restart; review its source and plan a maintenance window. License days: expired is FAIL, within 30 days is WARN, and a permanent license is shown as `permanent`. MAC and connection limit help verify binding and capacity.
 
-| Environment | Validation | Notes |
+| Node | Validation | Exact build / tested scope |
 |---|---|---|
-| KES V8 | `L1/L2_only` | Barn live acceptance pending |
-| KES V9 | `L1/L2_only` | Barn live acceptance pending |
+| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; Live `inst`, `inst params` and `inst license` passed (exit 0); pending-restart and license-expiry edge cases were not induced (`L1/L2_only`). |
+| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; Live `inst`, `inst params` and `inst license` passed (exit 0); pending-restart and license-expiry edge cases were not induced (`L1/L2_only`). |
+| KES V9 primary | `passed` | `KingbaseES V009R002C016`; Live `inst`, `inst params` and `inst license` passed (exit 0); pending-restart and license-expiry edge cases were not induced (`L1/L2_only`). |
+| KES V9 standby | `passed` | `KingbaseES V009R002C016`; Live `inst`, `inst params` and `inst license` passed (exit 0); pending-restart and license-expiry edge cases were not induced (`L1/L2_only`). |
 
 ---
 

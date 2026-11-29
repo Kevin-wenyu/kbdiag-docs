@@ -4,7 +4,7 @@ description: "Survey objects by schema and drill into tables, indexes and sequen
 weight: 180
 ---
 
-> **Evidence baseline**: 2.0 behavior follows code and L1/L2 tests. V8/V9 barn live acceptance is pending; both remain marked **L1/L2_only**.
+> **Evidence baseline**: Command smoke tests ran on barn KES V8/V9 primaries and standbys; section 4 lists exact builds, tested paths and untested branches. Only listed paths are marked `passed`; untested scenarios remain `L1/L2_only` or `not_applicable`.
 
 ---
 
@@ -44,10 +44,12 @@ Default summaries and lists read catalogs and statistics without calling size fu
 
 Start with the summary to narrow schemas and objects. A partition parent has no leaf storage of its own; inspect leaves separately to avoid double counting. `idx_scan=0` depends on reset window and standby-local statistics, and PK/UNIQUE indexes also enforce constraints. HOT ratio is defined only when updates occurred.
 
-| Environment | Validation | Notes |
+| Node | Validation | Exact build / tested scope |
 |---|---|---|
-| KES V8 | `L1/L2_only` | Barn live acceptance pending |
-| KES V9 | `L1/L2_only` | Barn live acceptance pending |
+| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; Live `obj`, table list, `obj table sys_hm.check_param`, `obj table --schema=test`, `obj index`, `obj seq` and schema-filtered sequence smoke tests passed (exit 0); `--exact`, partition, invalid/unused-index and alternate-order cases remain `L1/L2_only`. |
+| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; Live `obj`, table list, `obj table sys_hm.check_param`, `obj table --schema=test`, `obj index`, `obj seq` and schema-filtered sequence smoke tests passed (exit 0); `--exact`, partition, invalid/unused-index and alternate-order cases remain `L1/L2_only`. |
+| KES V9 primary | `passed` | `KingbaseES V009R002C016`; Live `obj`, table list, `obj table sys_hm.check_param`, `obj table --schema=test`, `obj index`, `obj seq` and schema-filtered sequence smoke tests passed (exit 0); `--exact`, partition, invalid/unused-index and alternate-order cases remain `L1/L2_only`. |
+| KES V9 standby | `passed` | `KingbaseES V009R002C016`; Live `obj`, table list, `obj table sys_hm.check_param`, `obj table --schema=test`, `obj index`, `obj seq` and schema-filtered sequence smoke tests passed (exit 0); `--exact`, partition, invalid/unused-index and alternate-order cases remain `L1/L2_only`. |
 
 ---
 

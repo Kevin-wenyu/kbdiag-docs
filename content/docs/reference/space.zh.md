@@ -4,7 +4,7 @@ description: "核对数据/WAL/表空间文件系统、数据库大小及 WAL �
 weight: 15
 ---
 
-> **证据基线**：2.0 代码与 L1/L2 测试；KES V8/V9 barn 实机验收待完成，当前均为 **L1/L2_only**。
+> **证据基线**：已在 barn 的 KES V8/V9 主备节点完成命令 smoke test；精确 build、实测范围和未覆盖分支见第 4 节。仅将明确列出的命令路径标为 `passed`；未覆盖场景仍为 `L1/L2_only` 或 `not_applicable`。
 
 ---
 
@@ -40,11 +40,13 @@ kbdiag --host /tmp -p 54321 space
 
 先按 filesystem 合并行检查 data/WAL/tablespace 的总量和可用量，再看 WAL 文件数/大小、数据库和表空间大小。远程 `not_applicable` 与权限导致的 skipped/redacted 不同。若数据目录或 WAL 目录所在盘可用量低于一个 WAL segment，会出现 FAIL。
 
-| 环境 | 验证状态 | 说明 |
+| 节点 | 验证状态 | 精确 build / 实测范围 |
 |---|---|---|
-| KES V8 | `L1/L2_only` | barn 实机验收待完成 |
-| KES V9 | `L1/L2_only` | barn 实机验收待完成 |
-| 远程 `space.disk` | `not_applicable` | 本机 statfs 不适用 |
+| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; 实机 `space` 通过（exit 0）；以 OS 用户 `kingbase`、数据库用户 `system` 采集本机 statfs/WAL/data 信息。 |
+| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; 实机 `space` 通过（exit 0）；以 OS 用户 `kingbase`、数据库用户 `system` 采集本机 statfs/WAL/data 信息。 |
+| KES V9 primary | `passed` | `KingbaseES V009R002C016`; 实机 `space` 通过（exit 0）；以 OS 用户 `kingbase`、数据库用户 `system` 采集本机 statfs/WAL/data 信息。 |
+| KES V9 standby | `passed` | `KingbaseES V009R002C016`; 实机 `space` 通过（exit 0）；以 OS 用户 `kingbase`、数据库用户 `system` 采集本机 statfs/WAL/data 信息。 |
+| 远程 `space.disk` | `not_applicable` | 本机 statfs 不适用。 |
 
 ---
 

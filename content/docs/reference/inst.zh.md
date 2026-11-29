@@ -4,7 +4,7 @@ description: "查看实例完整版本/模式、待重启参数及授权有效�
 weight: 210
 ---
 
-> **证据基线**：2.0 代码与 L1/L2 测试；KES V8/V9 barn 实机验收待完成，均标 **L1/L2_only**。
+> **证据基线**：已在 barn 的 KES V8/V9 主备节点完成命令 smoke test；精确 build、实测范围和未覆盖分支见第 4 节。仅将明确列出的命令路径标为 `passed`；未覆盖场景仍为 `L1/L2_only` 或 `not_applicable`。
 
 ---
 
@@ -41,10 +41,12 @@ kbdiag inst --json
 
 先核对完整版本、实例角色与模式。`pending_restart=true` 表示当前运行值尚未采用重启所需设置；对照来源和维护窗口再安排变更。授权剩余天数：过期 FAIL，30 天内 WARN，永久授权显示 permanent；MAC/最大连接数用于核对授权绑定和容量边界。
 
-| 环境 | 验证状态 | 说明 |
+| 节点 | 验证状态 | 精确 build / 实测范围 |
 |---|---|---|
-| KES V8 | `L1/L2_only` | barn 实机验收待完成 |
-| KES V9 | `L1/L2_only` | barn 实机验收待完成 |
+| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; 实机 `inst`、`inst params`、`inst license` 通过（exit 0）；未触发 pending-restart 和授权过期边界（`L1/L2_only`）。 |
+| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; 实机 `inst`、`inst params`、`inst license` 通过（exit 0）；未触发 pending-restart 和授权过期边界（`L1/L2_only`）。 |
+| KES V9 primary | `passed` | `KingbaseES V009R002C016`; 实机 `inst`、`inst params`、`inst license` 通过（exit 0）；未触发 pending-restart 和授权过期边界（`L1/L2_only`）。 |
+| KES V9 standby | `passed` | `KingbaseES V009R002C016`; 实机 `inst`、`inst params`、`inst license` 通过（exit 0）；未触发 pending-restart 和授权过期边界（`L1/L2_only`）。 |
 
 ---
 

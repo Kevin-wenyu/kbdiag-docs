@@ -4,7 +4,7 @@ description: "Inspect autovacuum, table maintenance clues and database-wide tran
 weight: 190
 ---
 
-> **Evidence baseline**: 2.0 behavior follows code and L1/L2 tests. KES V8/V9 barn live acceptance is pending; both remain **L1/L2_only**.
+> **Evidence baseline**: Command smoke tests ran on barn KES V8/V9 primaries and standbys; section 4 lists exact builds, tested paths and untested branches. Only listed paths are marked `passed`; untested scenarios remain `L1/L2_only` or `not_applicable`.
 
 ---
 
@@ -42,10 +42,12 @@ Freeze reads database-wide transaction ages and server limits across databases; 
 
 Vacuum thresholds combine threshold, scale factor and estimated rows; table options can override defaults. A table past threshold with autovacuum enabled is merely due, not proof that autovacuum failed. Freeze compares database ages with server limits; investigate old transactions, prepared transactions and slot xmin when age is high.
 
-| Environment | Validation | Notes |
+| Node | Validation | Exact build / tested scope |
 |---|---|---|
-| KES V8 | `L1/L2_only` | Barn live acceptance pending |
-| KES V9 | `L1/L2_only` | Barn live acceptance pending; 64-bit xid handling is capability-based |
+| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; Live `maint`, `maint vacuum` and `maint freeze` passed (exit 0); threshold/near-wraparound cases were not induced (`L1/L2_only`). |
+| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; Live `maint`, `maint vacuum` and `maint freeze` passed (exit 0); vacuum/autovacuum local statistics were `not_applicable` on standby. |
+| KES V9 primary | `passed` | `KingbaseES V009R002C016`; Live `maint`, `maint vacuum` and `maint freeze` passed (exit 0); 8-byte xid capability was identified, but near-wraparound cases were not induced (`L1/L2_only`). |
+| KES V9 standby | `passed` | `KingbaseES V009R002C016`; Live `maint`, `maint vacuum` and `maint freeze` passed (exit 0); standby vacuum/autovacuum statistics were `not_applicable`; 8-byte xid edge cases remain `L1/L2_only`. |
 
 ---
 

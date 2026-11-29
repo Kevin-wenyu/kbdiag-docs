@@ -4,7 +4,7 @@ description: "检查 autovacuum、表级维护线索和数据库级事务号年�
 weight: 190
 ---
 
-> **证据基线**：2.0 行为以代码与 L1/L2 测试为基线；KES V8/V9 barn 实机验收待完成，当前均为 **L1/L2_only**。
+> **证据基线**：已在 barn 的 KES V8/V9 主备节点完成命令 smoke test；精确 build、实测范围和未覆盖分支见第 4 节。仅将明确列出的命令路径标为 `passed`；未覆盖场景仍为 `L1/L2_only` 或 `not_applicable`。
 
 ---
 
@@ -42,10 +42,12 @@ freeze 跨数据库读取数据库级 freeze age 与服务器阈值，不等价�
 
 vacuum 触发线基于 threshold、scale factor 和估算行数，表选项可覆盖默认值；过线且 autovacuum 开启只是 due，不代表它已失效。freeze 将数据库 age 与服务器停止/冻结阈值对照；遇到高龄还需查旧事务、prepared 事务和复制槽 xmin。
 
-| 环境 | 验证状态 | 说明 |
+| 节点 | 验证状态 | 精确 build / 实测范围 |
 |---|---|---|
-| KES V8 | `L1/L2_only` | barn 实机验收待完成 |
-| KES V9 | `L1/L2_only` | barn 实机验收待完成；64 位 xid 按能力探测处理 |
+| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; 实机 `maint`、`maint vacuum`、`maint freeze` 通过（exit 0）；未触发阈值/接近回卷边界场景（`L1/L2_only`）。 |
+| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; 实机 `maint`、`maint vacuum`、`maint freeze` 通过（exit 0）；备库 vacuum/autovacuum 本地统计为 `not_applicable`。 |
+| KES V9 primary | `passed` | `KingbaseES V009R002C016`; 实机 `maint`、`maint vacuum`、`maint freeze` 通过（exit 0）；识别到 8 字节 xid 能力，但未注入接近回卷边界场景（`L1/L2_only`）。 |
+| KES V9 standby | `passed` | `KingbaseES V009R002C016`; 实机 `maint`、`maint vacuum`、`maint freeze` 通过（exit 0）；备库 vacuum/autovacuum 统计为 `not_applicable`；8 字节 xid 边界仍为 `L1/L2_only`。 |
 
 ---
 

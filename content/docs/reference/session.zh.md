@@ -4,7 +4,7 @@ description: "查看一个 PID 的 SQL、等待事件、锁与执行进度。"
 weight: 20
 ---
 
-> **证据基线**：功能与字段以 2.0 代码为准；V8/V9 barn 实机验收尚未完成，当前验证级别为 **L1/L2_only**。以下命令示例用于说明操作，不代表已通过实机验证。
+> **证据基线**：已在 barn 的 KES V8/V9 主备节点完成命令 smoke test；精确 build、实测范围和未覆盖分支见第 4 节。仅将明确列出的命令路径标为 `passed`；未覆盖场景仍为 `L1/L2_only` 或 `not_applicable`。
 
 ---
 
@@ -41,10 +41,12 @@ kbdiag progress
 
 先核对 PID、用户/数据库、状态和语句，再看等待事件、锁及 progress 阶段。`idle in transaction` 表示事务仍开着但会话当前空闲；是否阻塞别人要看锁信息，是否压住 xmin 要继续查 `txn`。
 
-| 环境 | 验证状态 | 说明 |
+| 节点 | 验证状态 | 精确 build / 实测范围 |
 |---|---|---|
-| KES V8 | `L1/L2_only` | 尚无本任务对应的 barn 实机验收结果 |
-| KES V9 | `L1/L2_only` | 尚无本任务对应的 barn 实机验收结果 |
+| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; 实机 `session`、`session waits`、`session progress` 通过（exit 0）。权限抽查：`system` 是 `sys_monitor` 成员且无 redaction；`kbdiag_ro` 非成员，会话敏感字段被遮蔽。 |
+| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; 实机 `session`、`session waits`、`session progress` 通过（exit 0）；未注入特殊 blocker 场景（`L1/L2_only`）。 |
+| KES V9 primary | `passed` | `KingbaseES V009R002C016`; 实机 `session`、`session waits`、`session progress` 通过（exit 0）。权限抽查：`system` 是 `sys_monitor` 成员且无 redaction；`kbdiag_ro` 非成员，会话敏感字段被遮蔽。 |
+| KES V9 standby | `passed` | `KingbaseES V009R002C016`; 实机 `session`、`session waits`、`session progress` 通过（exit 0）；未注入特殊 blocker 场景（`L1/L2_only`）。 |
 
 ---
 

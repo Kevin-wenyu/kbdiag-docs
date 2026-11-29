@@ -4,7 +4,7 @@ description: "Rank cumulative SQL workload and inspect a signed queryid profile.
 weight: 175
 ---
 
-> **Evidence baseline**: 2.0 behavior is based on code and L1/L2 tests. KES V8/V9 barn live acceptance is pending; both are honestly marked **L1/L2_only**, not live-passed.
+> **Evidence baseline**: Command smoke tests ran on barn KES V8/V9 primaries and standbys; section 4 lists exact builds, tested paths and untested branches. Only listed paths are marked `passed`; untested scenarios remain `L1/L2_only` or `not_applicable`.
 
 ---
 
@@ -42,10 +42,12 @@ Active sessions are correlated only when capability detection confirms `sys_stat
 
 `top` shows cumulative profiles; it does not prove a statement is running now. `show` keeps each `(dbid, userid, queryid)` identity separate. Active rows are a point-in-time snapshot, and query text may be masked by privileges.
 
-| Environment | Validation | Notes |
+| Node | Validation | Exact build / tested scope |
 |---|---|---|
-| KES V8 | `L1/L2_only` | Barn live acceptance pending; activity correlation should be unavailable |
-| KES V9 | `L1/L2_only` | Barn live acceptance pending; correlation requires detected queryid capability |
+| KES V8 primary | `not_applicable` | `KingbaseES V008R006C009B0014`; `sys_stat_statements.track=none`; `sql`/`sql top` correctly returned UNKNOWN (exit 3). No statement rows existed, so `sql show --id` was `not_applicable`; active queryid correlation remains `L1/L2_only`. |
+| KES V8 standby | `not_applicable` | `KingbaseES V008R006C009B0014`; `sys_stat_statements.track=none`; `sql`/`sql top` correctly returned UNKNOWN (exit 3). No statement rows existed, so `sql show --id` was `not_applicable`; active queryid correlation remains `L1/L2_only`. |
+| KES V9 primary | `not_applicable` | `KingbaseES V009R002C016`; `sys_stat_statements.track=none`; `sql`/`sql top` correctly returned UNKNOWN (exit 3). No statement rows existed, so `sql show --id` was `not_applicable`; active queryid correlation remains `L1/L2_only`. |
+| KES V9 standby | `not_applicable` | `KingbaseES V009R002C016`; `sys_stat_statements.track=none`; `sql`/`sql top` correctly returned UNKNOWN (exit 3). No statement rows existed, so `sql show --id` was `not_applicable`; active queryid correlation remains `L1/L2_only`. |
 
 ---
 

@@ -4,7 +4,7 @@ description: "Review data/WAL/tablespace filesystems, database sizes and WAL ret
 weight: 15
 ---
 
-> **Evidence baseline**: 2.0 code and L1/L2 tests; KES V8/V9 barn live acceptance is pending, both marked **L1/L2_only**.
+> **Evidence baseline**: Command smoke tests ran on barn KES V8/V9 primaries and standbys; section 4 lists exact builds, tested paths and untested branches. Only listed paths are marked `passed`; untested scenarios remain `L1/L2_only` or `not_applicable`.
 
 ---
 
@@ -40,11 +40,13 @@ The free-space threshold is one WAL segment, not a fixed percentage. Interpret W
 
 Review grouped filesystem totals/free space for data, WAL and tablespaces, then WAL count/size, database sizes and tablespace sizes. Remote `not_applicable` differs from skipped/redacted privilege gaps. Free space below one WAL segment on the data or WAL filesystem raises FAIL.
 
-| Environment | Validation | Notes |
+| Node | Validation | Exact build / tested scope |
 |---|---|---|
-| KES V8 | `L1/L2_only` | Barn live acceptance pending |
-| KES V9 | `L1/L2_only` | Barn live acceptance pending |
-| Remote `space.disk` | `not_applicable` | Local statfs does not apply |
+| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; Live `space` passed (exit 0); local statfs/WAL/data accounting ran as OS user `kingbase`, DB user `system`. |
+| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; Live `space` passed (exit 0); local statfs/WAL/data accounting ran as OS user `kingbase`, DB user `system`. |
+| KES V9 primary | `passed` | `KingbaseES V009R002C016`; Live `space` passed (exit 0); local statfs/WAL/data accounting ran as OS user `kingbase`, DB user `system`. |
+| KES V9 standby | `passed` | `KingbaseES V009R002C016`; Live `space` passed (exit 0); local statfs/WAL/data accounting ran as OS user `kingbase`, DB user `system`. |
+| Remote `space.disk` | `not_applicable` | Local statfs does not apply. |
 
 ---
 

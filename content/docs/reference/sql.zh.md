@@ -4,7 +4,7 @@ description: "按累计资源消耗筛选 SQL，并按有符号 queryid 查询�
 weight: 175
 ---
 
-> **证据基线**：2.0 功能以代码与 L1/L2 测试为基线；KES V8/V9 barn 实机验收尚未完成，以下状态均为 **L1/L2_only**，不代表 live pass。
+> **证据基线**：已在 barn 的 KES V8/V9 主备节点完成命令 smoke test；精确 build、实测范围和未覆盖分支见第 4 节。仅将明确列出的命令路径标为 `passed`；未覆盖场景仍为 `L1/L2_only` 或 `not_applicable`。
 
 ---
 
@@ -42,10 +42,12 @@ kbdiag sql show --id=123 --sql-db=appdb --sql-user=reader
 
 `top` 是累计画像，不是某条语句当前正在运行的证明。`show` 中每个 `(dbid, userid, queryid)` 独立成组；活动会话列表是采样时刻的快照。查询文本可能因权限被遮蔽。
 
-| 环境 | 验证状态 | 说明 |
+| 节点 | 验证状态 | 精确 build / 实测范围 |
 |---|---|---|
-| KES V8 | `L1/L2_only` | barn 实机验收待完成；活动关联应为 unavailable |
-| KES V9 | `L1/L2_only` | barn 实机验收待完成；仅在 queryid 能力存在时关联 |
+| KES V8 primary | `not_applicable` | `KingbaseES V008R006C009B0014`; 四节点 `sys_stat_statements.track=none`；`sql`/`sql top` 按预期返回 UNKNOWN（exit 3）。没有 statement rows，故 `sql show --id` 为 `not_applicable`；活动 queryid 关联仍为 `L1/L2_only`。 |
+| KES V8 standby | `not_applicable` | `KingbaseES V008R006C009B0014`; 四节点 `sys_stat_statements.track=none`；`sql`/`sql top` 按预期返回 UNKNOWN（exit 3）。没有 statement rows，故 `sql show --id` 为 `not_applicable`；活动 queryid 关联仍为 `L1/L2_only`。 |
+| KES V9 primary | `not_applicable` | `KingbaseES V009R002C016`; 四节点 `sys_stat_statements.track=none`；`sql`/`sql top` 按预期返回 UNKNOWN（exit 3）。没有 statement rows，故 `sql show --id` 为 `not_applicable`；活动 queryid 关联仍为 `L1/L2_only`。 |
+| KES V9 standby | `not_applicable` | `KingbaseES V009R002C016`; 四节点 `sys_stat_statements.track=none`；`sql`/`sql top` 按预期返回 UNKNOWN（exit 3）。没有 statement rows，故 `sql show --id` 为 `not_applicable`；活动 queryid 关联仍为 `L1/L2_only`。 |
 
 ---
 

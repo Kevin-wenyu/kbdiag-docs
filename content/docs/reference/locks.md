@@ -4,7 +4,7 @@ description: "Inspect lock waits, blocker trees and predecessors in DDL queues."
 weight: 30
 ---
 
-> **Evidence baseline**: Behavior follows 2.0 code. V8/V9 barn live acceptance is pending; the current validation level is **L1/L2_only**. Examples explain usage and do not claim a live pass.
+> **Evidence baseline**: Command smoke tests ran on barn KES V8/V9 primaries and standbys; section 4 lists exact builds, tested paths and untested branches. Only listed paths are marked `passed`; untested scenarios remain `L1/L2_only` or `not_applicable`.
 
 ---
 
@@ -41,10 +41,12 @@ When privileges or collection capabilities are missing, the report marks evidenc
 
 Start at the tree root to identify a direct blocker, then follow waiter branches to understand impact. If a DDL waiter is early in the queue, inspect requests ahead of it; no current lock holder does not guarantee later requests are free from queue ordering. `lock <pid>` adds a local view of that session's locks.
 
-| Environment | Validation | Notes |
+| Node | Validation | Exact build / tested scope |
 |---|---|---|
-| KES V8 | `L1/L2_only` | No barn live acceptance result for this task yet |
-| KES V9 | `L1/L2_only` | No barn live acceptance result for this task yet |
+| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; Live `lock` and `lock --tree` passed (exit 0); a queued DDL predecessor chain was not induced (`L1/L2_only`). |
+| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; Live `lock` and `lock --tree` passed (exit 0); a queued DDL predecessor chain was not induced (`L1/L2_only`). |
+| KES V9 primary | `passed` | `KingbaseES V009R002C016`; Live `lock` and `lock --tree` passed (exit 0); a queued DDL predecessor chain was not induced (`L1/L2_only`). |
+| KES V9 standby | `passed` | `KingbaseES V009R002C016`; Live `lock` and `lock --tree` passed (exit 0); a queued DDL predecessor chain was not induced (`L1/L2_only`). |
 
 ---
 

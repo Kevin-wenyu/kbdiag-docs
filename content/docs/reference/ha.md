@@ -4,7 +4,7 @@ description: "Inspect replication, slots and repmgr metadata, including the actu
 weight: 185
 ---
 
-> **Evidence baseline**: 2.0 behavior follows code and L1/L2 tests. KES V8/V9 barn live acceptance is pending; status remains **L1/L2_only**.
+> **Evidence baseline**: Command smoke tests ran on barn KES V8/V9 primaries and standbys; section 4 lists exact builds, tested paths and untested branches. Only listed paths are marked `passed`; untested scenarios remain `L1/L2_only` or `not_applicable`.
 
 ---
 
@@ -42,10 +42,12 @@ Cluster sync diagnostics compare local repmgr configuration with `synchronous_st
 
 Confirm the database shown in output first, then review local role, upstream/downstream states, synchronous candidate count, LSN gaps and slots. Lag is descriptive, without a universal failure threshold. `not_applicable` means a probe does not apply to this role, not that collection failed.
 
-| Environment | Validation | Notes |
+| Node | Validation | Exact build / tested scope |
 |---|---|---|
-| KES V8 | `L1/L2_only` | Barn live acceptance pending |
-| KES V9 | `L1/L2_only` | Barn live acceptance pending |
+| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; Live `ha`, `ha repl`, `ha slots` and `ha cluster` passed (exit 0); `ha cluster` showed `db=esrep`. With `repmgrd` inactive, primary fallback identified node1 from the single active primary. |
+| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; Live `ha`, `ha repl`, `ha slots` and `ha cluster` passed (exit 0); `ha cluster` showed `db=esrep`. |
+| KES V9 primary | `passed` | `KingbaseES V009R002C016`; Live `ha`, `ha repl`, `ha slots` and `ha cluster` passed (exit 0); `ha cluster` showed `db=esrep`. With `repmgrd` inactive, primary fallback identified node1 from the single active primary. |
+| KES V9 standby | `passed` | `KingbaseES V009R002C016`; Live `ha`, `ha repl`, `ha slots` and `ha cluster` passed (exit 0); `ha cluster` showed `db=esrep`. |
 
 ---
 

@@ -4,7 +4,7 @@ description: "一次有界只读巡检，并生成可离线分享的静态 HTML 
 weight: 195
 ---
 
-> **证据基线**：巡检与 HTML 功能以 2.0 代码和 L1/L2 测试为基线；KES V8/V9 barn 实机验收未完成，当前标为 **L1/L2_only**。
+> **证据基线**：已在 barn 的 KES V8/V9 主备节点完成命令 smoke test；精确 build、实测范围和未覆盖分支见第 4 节。仅将明确列出的命令路径标为 `passed`；未覆盖场景仍为 `L1/L2_only` 或 `not_applicable`。
 
 ---
 
@@ -40,10 +40,12 @@ HTML 完全静态：零 JavaScript、零 CDN/外部字体/网络链接；CSP 为
 
 先看 overall verdict 和九域矩阵。`covered` 表示该域证据足以采集；missing、skipped、error 或 redacted 会说明判断边界；`not_applicable` 是角色/环境不适用，不参与判定。FAIL/WARN 与覆盖缺失可以同时存在。
 
-| 环境 | 验证状态 | 说明 |
+| 节点 | 验证状态 | 精确 build / 实测范围 |
 |---|---|---|
-| KES V8 | `L1/L2_only` | barn 实机验收待完成 |
-| KES V9 | `L1/L2_only` | barn 实机验收待完成 |
+| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; 实机 `check`、`check --html` 通过（exit 0），九域均 covered。HTML 权限为 `0600`，含严格 CSP、无 `<script>` 且解析成功；未注入 WARN/FAIL 覆盖场景（`L1/L2_only`）。 |
+| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; 实机 `check`、`check --html` 通过（exit 0），九域均 covered。HTML 权限为 `0600`，含严格 CSP、无 `<script>` 且解析成功；未注入 WARN/FAIL 覆盖场景（`L1/L2_only`）。 |
+| KES V9 primary | `passed` | `KingbaseES V009R002C016`; 实机 `check`、`check --html` 通过（exit 0），九域均 covered。HTML 权限为 `0600`，含严格 CSP、无 `<script>` 且解析成功；未注入 WARN/FAIL 覆盖场景（`L1/L2_only`）。 |
+| KES V9 standby | `passed` | `KingbaseES V009R002C016`; 实机 `check`、`check --html` 通过（exit 0），九域均 covered。HTML 权限为 `0600`，含严格 CSP、无 `<script>` 且解析成功；未注入 WARN/FAIL 覆盖场景（`L1/L2_only`）。 |
 
 ---
 

@@ -4,7 +4,7 @@ description: "Investigate WAL volume/retention, archive backlog and checkpoint/b
 weight: 205
 ---
 
-> **Evidence baseline**: 2.0 code and L1/L2 tests; KES V8/V9 barn live acceptance is pending, both marked **L1/L2_only**.
+> **Evidence baseline**: Command smoke tests ran on barn KES V8/V9 primaries and standbys; section 4 lists exact builds, tested paths and untested branches. Only listed paths are marked `passed`; untested scenarios remain `L1/L2_only` or `not_applicable`.
 
 ---
 
@@ -41,11 +41,13 @@ On a standby, checkpoint counters represent restartpoint attempts. Do not compar
 
 Read WAL volume together with `max_wal_size`, `wal_keep_segments`, archive state and slot retention. A persistent `.ready` backlog plus a last failure newer than success (or no success) calls for checking archive command and server logs. Compare `buffers_checkpoint`, `buffers_clean`, `buffers_backend` and `maxwritten_clean` with the stats reset window and workload.
 
-| Environment | Validation | Notes |
+| Node | Validation | Exact build / tested scope |
 |---|---|---|
-| KES V8 | `L1/L2_only` | Barn live acceptance pending |
-| KES V9 | `L1/L2_only` | Barn live acceptance pending |
-| Standby checkpoint | Difference applies | Shows restartpoint attempts; do not apply primary ratios |
+| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; Live `wal`, `wal archive` and `wal checkpoint` passed (exit 0); archive backlog/checkpoint pressure scenarios were not injected (`L1/L2_only`). |
+| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; Live `wal`, `wal archive` and `wal checkpoint` passed (exit 0); archive backlog/checkpoint pressure scenarios were not injected (`L1/L2_only`). |
+| KES V9 primary | `passed` | `KingbaseES V009R002C016`; Live `wal`, `wal archive` and `wal checkpoint` passed (exit 0); archive backlog/checkpoint pressure scenarios were not injected (`L1/L2_only`). |
+| KES V9 standby | `passed` | `KingbaseES V009R002C016`; Live `wal`, `wal archive` and `wal checkpoint` passed (exit 0); archive backlog/checkpoint pressure scenarios were not injected (`L1/L2_only`). |
+| Standby checkpoint | `passed` | Command ran; output reports restartpoint attempts, so primary ratios do not apply. |
 
 ---
 

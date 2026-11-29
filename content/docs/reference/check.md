@@ -4,7 +4,7 @@ description: "Run a bounded read-only patrol and create a shareable offline stat
 weight: 195
 ---
 
-> **Evidence baseline**: Patrol and HTML behavior follow 2.0 code and L1/L2 tests. KES V8/V9 barn live acceptance is pending; status remains **L1/L2_only**.
+> **Evidence baseline**: Command smoke tests ran on barn KES V8/V9 primaries and standbys; section 4 lists exact builds, tested paths and untested branches. Only listed paths are marked `passed`; untested scenarios remain `L1/L2_only` or `not_applicable`.
 
 ---
 
@@ -40,10 +40,12 @@ HTML is fully static: zero JavaScript, CDN, external fonts or network links. Its
 
 Start with the overall verdict and nine-domain matrix. `covered` means evidence was collected; missing, skipped, error or redacted coverage states the limits of judgment. `not_applicable` means a role/environment does not use that probe and does not affect the verdict. WARN/FAIL findings can coexist with missing coverage.
 
-| Environment | Validation | Notes |
+| Node | Validation | Exact build / tested scope |
 |---|---|---|
-| KES V8 | `L1/L2_only` | Barn live acceptance pending |
-| KES V9 | `L1/L2_only` | Barn live acceptance pending |
+| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; Live `check` and `check --html` passed (exit 0); check covered 9/9 domains. HTML was mode `0600`, strict CSP, zero `<script>` tags and parsed successfully; WARN/FAIL coverage branches were not induced (`L1/L2_only`). |
+| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; Live `check` and `check --html` passed (exit 0); check covered 9/9 domains. HTML was mode `0600`, strict CSP, zero `<script>` tags and parsed successfully; WARN/FAIL coverage branches were not induced (`L1/L2_only`). |
+| KES V9 primary | `passed` | `KingbaseES V009R002C016`; Live `check` and `check --html` passed (exit 0); check covered 9/9 domains. HTML was mode `0600`, strict CSP, zero `<script>` tags and parsed successfully; WARN/FAIL coverage branches were not induced (`L1/L2_only`). |
+| KES V9 standby | `passed` | `KingbaseES V009R002C016`; Live `check` and `check --html` passed (exit 0); check covered 9/9 domains. HTML was mode `0600`, strict CSP, zero `<script>` tags and parsed successfully; WARN/FAIL coverage branches were not induced (`L1/L2_only`). |
 
 ---
 
