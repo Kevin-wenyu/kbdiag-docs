@@ -4,7 +4,7 @@ description: "按 schema 盘点对象，并钻取表、索引和序列。"
 weight: 180
 ---
 
-> **证据基线**：已在 barn 的 KES V8/V9 主备节点完成命令 smoke test；精确 build、实测范围和未覆盖分支见第 4 节。仅将明确列出的命令路径标为 `passed`；未覆盖场景仍为 `L1/L2_only` 或 `not_applicable`。
+> **实测基线（2026-11-29）**：V8/V9 已完成 S1–S6、S8、S9 真实注入与受控压力；S7 权限/兼容矩阵见同日独立只读验证。第 4 节按节点标明范围，主库注入不算作备库注入。摘录保留真实 PID/计数，敏感值已脱敏；时间点数据不是固定阈值。
 
 ---
 
@@ -46,10 +46,113 @@ kbdiag obj seq order_id_seq
 
 | 节点 | 验证状态 | 精确 build / 实测范围 |
 |---|---|---|
-| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; 实机 `obj`、table 列表、`obj table sys_hm.check_param`、`obj table --schema=test`、`obj index`、`obj seq` 和 schema 过滤 smoke test 通过（exit 0）；`--exact`、分区、无效/未使用索引及其他排序场景仍为 `L1/L2_only`。 |
-| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; 实机 `obj`、table 列表、`obj table sys_hm.check_param`、`obj table --schema=test`、`obj index`、`obj seq` 和 schema 过滤 smoke test 通过（exit 0）；`--exact`、分区、无效/未使用索引及其他排序场景仍为 `L1/L2_only`。 |
-| KES V9 primary | `passed` | `KingbaseES V009R002C016`; 实机 `obj`、table 列表、`obj table sys_hm.check_param`、`obj table --schema=test`、`obj index`、`obj seq` 和 schema 过滤 smoke test 通过（exit 0）；`--exact`、分区、无效/未使用索引及其他排序场景仍为 `L1/L2_only`。 |
-| KES V9 standby | `passed` | `KingbaseES V009R002C016`; 实机 `obj`、table 列表、`obj table sys_hm.check_param`、`obj table --schema=test`、`obj index`、`obj seq` 和 schema 过滤 smoke test 通过（exit 0）；`--exact`、分区、无效/未使用索引及其他排序场景仍为 `L1/L2_only`。 |
+| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; S3：多 schema、父子分区、有界 exact、六项表线索、unused/invalid 索引与耗尽序列均实测；目录视图 0，耗尽序列 FAIL/2，清理后 0。 |
+| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; 保留此前目录与 schema 过滤 smoke；未在备库注入对象故障；备库本地索引计数不能代替主库工作负载判断。 |
+| KES V9 primary | `passed` | `KingbaseES V009R002C016`; S3：多 schema、父子分区、有界 exact、六项表线索、unused/invalid 索引与耗尽序列均实测；目录视图 0，耗尽序列 FAIL/2，清理后 0。 |
+| KES V9 standby | `passed` | `KingbaseES V009R002C016`; 保留此前目录与 schema 过滤 smoke；未在备库注入对象故障；备库本地索引计数不能代替主库工作负载判断。 |
+
+
+### 4.1 真实输出示例与证据范围
+
+来源为本机 `/tmp/kbdiag-live-examples/v8/` 与 `v9/` 的干净捕获；已核对 text/JSON/退出码。代码合并基线为 `ca116f2`（包含 `a5ecce8` 与 `8ffcefb`）。片段只截取相关段落；未重新编造数值，也未将未注入的分支改成通过。
+
+**V8 实采摘录** — `v8/s3-partitioned.txt`，代码 `a5ecce8`。
+
+```text
+obj.tables  OK  (primary, system@local, db=test, 2026-11-29T15:34:16Z)
+[OVERVIEW]
+  verdict OK
+  scope=current database, schemas=kb_s1
+  user=system  location=local
+
+[TABLES]  3 rows  by=size
+  table            partition  self est.  subtree est.  exact  rows  live  dead  seq scans
+  kb_s1.assets     parent     0 bytes    240 kB        -      2000  -     -     -
+  kb_s1.assets_p1  leaf       120 kB     120 kB        -      1000  1000  0     0
+  kb_s1.assets_p2  leaf       120 kB     120 kB        -      1000  1000  0     0
+  partitioned filter: parent and leaf rows; parent self size is separate from subtree
+```
+
+**V9 实采摘录** — `v9/s3-partitioned.txt`，代码 `8ffcefb`。
+
+```text
+obj.tables  OK  (primary, system@local, db=test, 2026-11-29T15:39:20Z)
+[OVERVIEW]
+  verdict OK
+  scope=current database, schemas=kb_s1
+  user=system  location=local
+
+[TABLES]  3 rows  by=size
+  table         partition  self est.  subtree est.  exact  rows  live  dead  seq scans
+  kb_s1.parts   parent     0 bytes    32 kB         -      199   0     0     0
+  kb_s1.part_a  leaf       16 kB      16 kB         -      99    99    0     0
+  kb_s1.part_b  leaf       16 kB      16 kB         -      100   100   0     0
+  partitioned filter: parent and leaf rows; parent self size is separate from subtree
+```
+
+**V9 实采摘录** — `v9/s3-table.txt`，代码 `8ffcefb`。
+
+```text
+[1 SIZE / STORAGE]
+  +- total=216 kB heap=168 kB indexes=40 kB TOAST=8192 bytes
+  +- relation-local storage; partition leaves report their own heap/indexes/TOAST
+  [NEXT] kbdiag obj tables --all-schemas; inspect partition leaves separately before summing storage
+
+[2 VACUUM / ANALYZE]
+  +- dead=0 live=1001 dead ratio=0.0%; modified since analyze=1001; vacuum=unknown/never recorded auto=unknown/never
+     recorded analyze=7s ago auto=unknown/never recorded; estimates and lag alone do not prove bloat
+  [NEXT] Review kbdiag maint vacuum and table statistics on the primary; check collection and last maintenance times
+
+[3 INDEX HEALTH]
+  +- invalid_idx: INVALID (!indisvalid), investigate interrupted build or validation; invalid_idx: idx_scan=0; PK/UNIQUE
+     constraint guard: may enforce integrity despite zero reads; unused_idx: idx_scan=0; candidate for workload review
+     only; counts since unknown reset, node-local (standby counters are unavailable)
+  [NEXT] Inspect validity and constraints; zero scans alone never justify removal; verify reset window and standby role
+
+[4 HOT UPDATES]
+  +- no updates recorded; HOT ratio is undefined (not 0%)
+  [NEXT] Review indexed columns and page free space/fillfactor against the actual update workload
+
+[5 SEQUENTIAL SCANS]
+  +- seq_scan=2 idx_scan=0; cumulative since unknown reset
+  [NEXT] Review kbdiag sql top and workload selectivity; sequential scans can be appropriate for bulk reads
+
+[6 FREEZE / XMIN HORIZON]
+  +- frozen XID age=3; age alone does not identify the xmin holder; autovacuum_freeze_max_age=10000000000
+  [NEXT] kbdiag maint freeze; kbdiag txn; inspect old transactions, prepared transactions and slot xmin before
+         remediation
+```
+
+**V8 实采摘录** — `v8/s3-invalid.txt`，代码 `a5ecce8`。
+
+```text
+obj.indexes  OK  (primary, system@local, db=test, 2026-11-29T15:34:19Z)
+[OVERVIEW]
+  verdict OK
+  scope=current database, schemas=kb_s1
+  user=system  location=local
+
+[INDEXES]  1 rows  by=size
+  index             table      estimated  exact  scans  identity  status
+  kb_s1.kb_invalid  kb_s1.dup  0 bytes    -      0      unique    not ready
+```
+
+**V9 实采摘录** — `v9/s3-seq.txt`，代码 `8ffcefb`。
+
+```text
+[OVERVIEW]
+  FAIL | seq
+  primary | system@local endpoint=/tmp/.s.KINGBASE.54321 | 2026-11-29T15:39:28Z | db=test
+[FINDINGS]
+  FAIL seq.exhausted: sequence kb_s1.exhausted (bigint) is at 3, its limit is 3: nextval fails, so inserts that use it
+    fail
+[SEQUENCES IN TEST]
+  1, most used first
+  sequence         type    last  limit  used     left
+  kb_s1.exhausted  bigint  3     3      100.00%  0
+```
+
+父表 self 估算为 0，subtree 等于叶分区估算之和（V8 240 KiB、V9 32 KiB）；不要再把 subtree 与叶分区相加。exact 表大小包含不同的辅助存储，不能混同页数估算。索引目录即使退出 0 也可能明确列出 invalid 行；这里耗尽序列退出 2。
 
 ---
 

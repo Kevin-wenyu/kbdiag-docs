@@ -1,10 +1,10 @@
 ---
-title: "session: session drill-down"
-description: "Inspect one PID's SQL, wait events, locks and execution progress."
+title: "session: overview and PID drill-down"
+description: "Survey active sessions, then inspect one PID's SQL, waits, locks and execution progress."
 weight: 20
 ---
 
-> **Evidence baseline**: Command smoke tests ran on barn KES V8/V9 primaries and standbys; section 4 lists exact builds, tested paths and untested branches. Only listed paths are marked `passed`; untested scenarios remain `L1/L2_only` or `not_applicable`.
+> **Live evidence (2026-11-29)**: V8/V9 real S1–S6, S8 and S9 fault injection and controlled stress completed; S7 permissions/compatibility were separately verified read-only. Section 4 is node-specific: primary injections are not credited to standbys. Excerpts preserve actual PIDs/counters, with sensitive values sanitized; snapshot values are not fixed thresholds.
 
 ---
 
@@ -19,13 +19,15 @@ Use `kbdiag waits` for wait distributions, `kbdiag progress` for operation phase
 ## 2. Common recipes
 
 ```bash
+kbdiag session
+kbdiag session --wide
 kbdiag session 12345
 kbdiag session 12345 --json
 kbdiag waits
 kbdiag progress
 ```
 
-`session` requires a PID; the other commands show instance-level views. Use global connection flags such as `-h`, `-p`, `-U` and `-d` for the target instance.
+`session` without a PID is the overview (alias `sessions`); `session <pid>` drills into one backend. `session waits` and `session progress` are instance-level views. Use global connection flags such as `--host`, `-p`, `-U` and `-d` for the target instance.
 
 ---
 
@@ -43,10 +45,77 @@ Check PID, user/database, state and statement first, then inspect waits, locks a
 
 | Node | Validation | Exact build / tested scope |
 |---|---|---|
-| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; Live `session`, `session waits` and `session progress` passed (exit 0). Privilege spot-check: `system` is a `sys_monitor` member with no redactions; `kbdiag_ro` is not a member and receives masked session fields. |
-| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; Live `session`, `session waits` and `session progress` passed (exit 0); no special blocker scenario was injected (`L1/L2_only`). |
-| KES V9 primary | `passed` | `KingbaseES V009R002C016`; Live `session`, `session waits` and `session progress` passed (exit 0). Privilege spot-check: `system` is a `sys_monitor` member with no redactions; `kbdiag_ro` is not a member and receives masked session fields. |
-| KES V9 standby | `passed` | `KingbaseES V009R002C016`; Live `session`, `session waits` and `session progress` passed (exit 0); no special blocker scenario was injected (`L1/L2_only`). |
+| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; S1: holder/DDL detail and waits; lock findings WARN/1 while short session overview stays OK/0. S2 holder and S9 load observed. V8 active correlation explicitly unavailable: no activity queryid. |
+| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; Prior session/waits/progress smoke retained; no standby blocker injection. S2 standby role behavior is verified by txn. |
+| KES V9 primary | `passed` | `KingbaseES V009R002C016`; S1: holder/DDL detail and waits; lock findings WARN/1 while short session overview stays OK/0. S2 holder and S9 load observed. V9 negative queryid matched the live active PID. |
+| KES V9 standby | `passed` | `KingbaseES V009R002C016`; Prior session/waits/progress smoke retained; no standby blocker injection. S2 standby role behavior is verified by txn. |
+
+
+### 4.1 Real output examples and evidence scope
+
+Sources are clean captures under local `/tmp/kbdiag-live-examples/v8/` and `v9/`, cross-checked with JSON and exit codes. Integrated code baseline: `ca116f2` (contains `a5ecce8` and `8ffcefb`). Excerpts select relevant sections; values are not invented and untested fault branches are not marked passed.
+
+**V8 live excerpt** — `v8/s1-holder.txt`, code `a5ecce8`.
+
+```text
+session  WARN  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321, 2026-11-29T15:34:07Z)
+
+[WARN] lock.waiting  session 28438 has waited 17s for AccessExclusiveLock on kb_s1.blocked, blocked by 28415
+
+[SESSION 28415]
+  user         system
+  database     test
+  application  kbdiag_s1_A
+  client       local
+  type         client backend
+  backend      17s
+  state        idle in transaction  (for 17s)
+  xact         17s
+  query        17s
+  wait         -
+  xid / xmin   1661 / -
+
+[LAST SQL]
+  UPDATE kb_s1.blocked SET v=v+1 WHERE id=1;
+
+[BLOCKING (1)]
+  PID 28438 | APP kbdiag_s1_B | kb_s1.blocked | AccessExclusiveLock | waited 17s
+    > system/test | ALTER TABLE kb_s1.blocked ADD COLUMN extra int;
+
+[HOLDS (2)]
+  object              mode
+  kb_s1.blocked       RowExclusiveLock
+  kb_s1.blocked_pkey  RowExclusiveLock
+```
+
+**V9 live excerpt** — `v9/s6-live-session.txt`, code `8ffcefb`.
+
+```text
+session  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321, 2026-11-29T15:35:44Z)
+
+[SESSION 35128]
+  user         system
+  database     test
+  application  kbdiag_s1_sql
+  client       local
+  type         client backend
+  backend      8s
+  state        active  (for 8s)
+  xact         8s
+  query        8s
+  wait         Timeout:SysSleep
+  xid / xmin   - / 2197
+  queryid  -7832994552598117597
+
+[SQL]
+  select pg_sleep(90), 123456789;
+
+[NEXT]
+  kbdiag locks  # global blocking picture
+  kbdiag txn  # transaction horizon and prepared transactions
+```
+
+The lab used 2c4g VMs and four paced clients for 28 seconds. No disk filling, connection saturation, large lock storm, long soak, live wraparound or expiry fault was attempted. These paths remain not_run or L1/L2_only; system-account injection does not replace the separate S7 permission matrix.
 
 ---
 

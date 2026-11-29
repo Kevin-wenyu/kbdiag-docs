@@ -4,7 +4,7 @@ description: "Quickly inspect role, replication, uptime, connections, database s
 weight: 5
 ---
 
-> **Evidence baseline**: Command smoke tests ran on barn KES V8/V9 primaries and standbys; section 4 lists exact builds, tested paths and untested branches. Only listed paths are marked `passed`; untested scenarios remain `L1/L2_only` or `not_applicable`.
+> **Live evidence (2026-11-29)**: V8/V9 real S1–S6, S8 and S9 fault injection and controlled stress completed; S7 permissions/compatibility were separately verified read-only. Section 4 is node-specific: primary injections are not credited to standbys. Excerpts preserve actual PIDs/counters, with sensitive values sanitized; snapshot values are not fixed thresholds.
 
 ---
 
@@ -42,11 +42,82 @@ Confirm version, `database_mode`, role and endpoint first. Then review connectio
 
 | Node | Validation | Exact build / tested scope |
 |---|---|---|
-| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; Live `status` smoke test passed (exit 0); `--json status` parsed and `--debug status` emitted identify/probe metadata. Ordinary-user connection failure and a standby that stops receiving WAL were not induced (`L1/L2_only`). |
-| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; Live `status` smoke test passed (exit 0); `--json status` parsed and `--debug status` emitted identify/probe metadata. Ordinary-user connection failure and a standby that stops receiving WAL were not induced (`L1/L2_only`). |
-| KES V9 primary | `passed` | `KingbaseES V009R002C016`; Live `status` smoke test passed (exit 0). Ordinary-user connection failure and a standby that stops receiving WAL were not induced (`L1/L2_only`). |
-| KES V9 standby | `passed` | `KingbaseES V009R002C016`; Live `status` smoke test passed (exit 0). Ordinary-user connection failure and a standby that stops receiving WAL were not induced (`L1/L2_only`). |
+| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; S9: four paced clients for 28 s; status OK/0 during load and after cleanup. Connection exhaustion and receiver loss were not injected. |
+| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; Final clean status/check OK/0; prior smoke retained. Standby overload and receiver-loss injections not run. |
+| KES V9 primary | `passed` | `KingbaseES V009R002C016`; S9: four paced clients for 28 s; status OK/0 during load and after cleanup. Connection exhaustion and receiver loss were not injected. |
+| KES V9 standby | `passed` | `KingbaseES V009R002C016`; Final clean status/check OK/0; prior smoke retained. Standby overload and receiver-loss injections not run. |
 | Remote disk probe | `not_applicable` | Cannot read the target host’s local statfs. |
+
+
+### 4.1 Real output examples and evidence scope
+
+Sources are clean captures under local `/tmp/kbdiag-live-examples/v8/` and `v9/`, cross-checked with JSON and exit codes. Integrated code baseline: `ca116f2` (contains `a5ecce8` and `8ffcefb`). Excerpts select relevant sections; values are not invented and untested fault branches are not marked passed.
+
+**V8 live excerpt** — `v8/s9-status.txt`, code `a5ecce8`.
+
+```text
+[OVERVIEW]
+  OK | status
+  KingbaseES V008R006C009B0014 | primary | system@local endpoint=/tmp/.s.KINGBASE.54321 | 2026-11-29T15:34:58Z
+[FINDINGS]
+  No WARN/FAIL findings in collected evidence; check probe coverage below.
+[INST.INFO]
+  version         V008R006C009B0014
+  data_directory  /data/kingbase/data
+  port            54321
+  start_time      2026-11-29 09:11:14  (up 6h 23m)
+  connections     5 / 97  (max_connections 100 - superuser_reserved 3)
+[INST.DOWNSTREAMS]
+  1
+  name   address      state      sync
+  node2  <lab-ip>  streaming  async
+[INST.UPSTREAM]
+  not_applicable  (primary)
+[INST.DATABASES]
+  4, total 59 MB
+  test      15 MB
+  esrep     15 MB
+  kingbase  15 MB
+  security  14 MB
+[INST.DISK  (FILESYSTEM OF DATA_DIRECTORY)]
+  used  7743 MB / 128 GB  (6%)
+  free   120 GB
+...
+```
+
+**V9 live excerpt** — `v9/s9-status.txt`, code `8ffcefb`.
+
+```text
+[OVERVIEW]
+  OK | status
+  KingbaseES V009R002C016 | primary | system@local endpoint=/tmp/.s.KINGBASE.54321 | 2026-11-29T15:40:44Z
+[FINDINGS]
+  No WARN/FAIL findings in collected evidence; check probe coverage below.
+[INST.INFO]
+  version         V009R002C016
+  data_directory  /data/kingbase/data
+  port            54321
+  start_time      2026-11-29 09:11:19  (up 6h 29m)
+  connections     6 / 97  (max_connections 100 - superuser_reserved 3)
+[INST.DOWNSTREAMS]
+  1
+  name   address      state      sync
+  node2  <lab-ip>  streaming  async
+[INST.UPSTREAM]
+  not_applicable  (primary)
+[INST.DATABASES]
+  5, total 26 GB
+  oneta_demo  26 GB
+  test        17 MB
+  esrep       17 MB
+  kingbase    16 MB
+  security    16 MB
+[INST.DISK  (FILESYSTEM OF DATA_DIRECTORY)]
+  used  31 GB / 128 GB  (24%)
+...
+```
+
+The lab used 2c4g VMs and four paced clients for 28 seconds. No disk filling, connection saturation, large lock storm, long soak, live wraparound or expiry fault was attempted. These paths remain not_run or L1/L2_only; system-account injection does not replace the separate S7 permission matrix.
 
 ---
 

@@ -4,7 +4,7 @@ description: "按累计资源消耗筛选 SQL，并按有符号 queryid 查询�
 weight: 175
 ---
 
-> **证据基线**：已在 barn 的 KES V8/V9 主备节点完成命令 smoke test；精确 build、实测范围和未覆盖分支见第 4 节。仅将明确列出的命令路径标为 `passed`；未覆盖场景仍为 `L1/L2_only` 或 `not_applicable`。
+> **实测基线（2026-11-29）**：V8/V9 已完成 S1–S6、S8、S9 真实注入与受控压力；S7 权限/兼容矩阵见同日独立只读验证。第 4 节按节点标明范围，主库注入不算作备库注入。摘录保留真实 PID/计数，敏感值已脱敏；时间点数据不是固定阈值。
 
 ---
 
@@ -44,10 +44,61 @@ kbdiag sql show --id=123 --sql-db=appdb --sql-user=reader
 
 | 节点 | 验证状态 | 精确 build / 实测范围 |
 |---|---|---|
-| KES V8 primary | `not_applicable` | `KingbaseES V008R006C009B0014`; 四节点 `sys_stat_statements.track=none`；`sql`/`sql top` 按预期返回 UNKNOWN（exit 3）。没有 statement rows，故 `sql show --id` 为 `not_applicable`；活动 queryid 关联仍为 `L1/L2_only`。 |
-| KES V8 standby | `not_applicable` | `KingbaseES V008R006C009B0014`; 四节点 `sys_stat_statements.track=none`；`sql`/`sql top` 按预期返回 UNKNOWN（exit 3）。没有 statement rows，故 `sql show --id` 为 `not_applicable`；活动 queryid 关联仍为 `L1/L2_only`。 |
-| KES V9 primary | `not_applicable` | `KingbaseES V009R002C016`; 四节点 `sys_stat_statements.track=none`；`sql`/`sql top` 按预期返回 UNKNOWN（exit 3）。没有 statement rows，故 `sql show --id` 为 `not_applicable`；活动 queryid 关联仍为 `L1/L2_only`。 |
-| KES V9 standby | `not_applicable` | `KingbaseES V009R002C016`; 四节点 `sys_stat_statements.track=none`；`sql`/`sql top` 按预期返回 UNKNOWN（exit 3）。没有 statement rows，故 `sql show --id` 为 `not_applicable`；活动 queryid 关联仍为 `L1/L2_only`。 |
+| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; S6：临时开启 tracking，按 test/system 过滤的 top time/calls 与负 queryid show 均 OK/0；不自动 EXPLAIN；已恢复 none。V8 缺少 activity queryid，实时关联明确 unavailable。 |
+| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; 保留此前 tracking 关闭的 smoke；未在备库复测在线 statement 行或关联；V8 缺少 activity queryid，V9 能力存在不等于已验证实时匹配。 |
+| KES V9 primary | `passed` | `KingbaseES V009R002C016`; S6：临时开启 tracking，按 test/system 过滤的 top time/calls 与负 queryid show 均 OK/0；不自动 EXPLAIN；已恢复 none。V9 负 queryid 与实时 PID 关联已验证。 |
+| KES V9 standby | `passed` | `KingbaseES V009R002C016`; 保留此前 tracking 关闭的 smoke；未在备库复测在线 statement 行或关联；V8 缺少 activity queryid，V9 能力存在不等于已验证实时匹配。 |
+
+
+### 4.1 真实输出示例与证据范围
+
+来源为本机 `/tmp/kbdiag-live-examples/v8/` 与 `v9/` 的干净捕获；已核对 text/JSON/退出码。代码合并基线为 `ca116f2`（包含 `a5ecce8` 与 `8ffcefb`）。片段只截取相关段落；未重新编造数值，也未将未注入的分支改成通过。
+
+**V8 实采摘录** — `v8/s6-show.txt`，代码 `a5ecce8`。
+
+```text
+sql.show  OK  (primary, system@local, db=test, 2026-11-29T15:36:27Z)
+
+[PROFILE]
+  +- queryid=-8055714511315704325; cumulative since statistics reset (reset time unknown)
+  +- dbid=14734 userid=10 queryid=-8055714511315704325
+  |  database=test user=system
+  |  calls=6 total=8.06 ms mean=1.34 ms max=1.42 ms rows=6
+  |  shared hit=294 read=0 temp written=0 blocks
+  |  SQL: SELECT sum(i*i) FROM generate_series($1,$2) i
+
+[ACTIVE]
+  +- current active sessions; separate from cumulative counters
+  +- unavailable: unavailable: sys_stat_activity.queryid capability is absent
+
+[NEXT]
+  +- kbdiag sessions; kbdiag session <pid> for a matching identity
+  +- Review workload and obtain a plan in an approved environment; no online EXPLAIN is run
+```
+
+**V9 实采摘录** — `v9/s6-live-show.txt`，代码 `8ffcefb`。
+
+```text
+sql.show  OK  (primary, system@local, db=test, 2026-11-29T15:35:43Z)
+
+[PROFILE]
+  +- queryid=-7832994552598117597; cumulative since statistics reset (reset time unknown)
+  +- dbid=14753 userid=10 queryid=-7832994552598117597
+  |  database=test user=system
+  |  calls=0 total=0.00 ms mean=0.00 ms max=0.00 ms rows=0
+  |  shared hit=66 read=0 temp written=0 blocks
+  |  SQL: select pg_sleep($1), $2
+
+[ACTIVE]
+  +- current active sessions; separate from cumulative counters
+  +- dbid=14753 userid=10 queryid=-7832994552598117597 pid=35128 age=6.6646 wait=Timeout/SysSleep
+
+[NEXT]
+  +- kbdiag sessions; kbdiag session <pid> for a matching identity
+  +- Review workload and obtain a plan in an approved environment; no online EXPLAIN is run
+```
+
+V8 unavailable 表示能力缺失，不代表活动会话为零。V9 通过 (dbid, userid, queryid) 匹配实时 PID，并用 sys_stat_activity.queryid 独立核对，不按 SQL 文本匹配。测试临时启用采集后已恢复 none，全程无自动在线 EXPLAIN。
 
 ---
 

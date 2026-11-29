@@ -4,7 +4,7 @@ description: "查看锁等待、阻塞树和 DDL 队列前置者。"
 weight: 30
 ---
 
-> **证据基线**：已在 barn 的 KES V8/V9 主备节点完成命令 smoke test；精确 build、实测范围和未覆盖分支见第 4 节。仅将明确列出的命令路径标为 `passed`；未覆盖场景仍为 `L1/L2_only` 或 `not_applicable`。
+> **实测基线（2026-11-29）**：V8/V9 已完成 S1–S6、S8、S9 真实注入与受控压力；S7 权限/兼容矩阵见同日独立只读验证。第 4 节按节点标明范围，主库注入不算作备库注入。摘录保留真实 PID/计数，敏感值已脱敏；时间点数据不是固定阈值。
 
 ---
 
@@ -43,10 +43,66 @@ kbdiag lock --tree --limit 100
 
 | 节点 | 验证状态 | 精确 build / 实测范围 |
 |---|---|---|
-| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; 实机 `lock`、`lock --tree` 通过（exit 0）；未注入 DDL waiter 前置队列场景（`L1/L2_only`）。 |
-| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; 实机 `lock`、`lock --tree` 通过（exit 0）；未注入 DDL waiter 前置队列场景（`L1/L2_only`）。 |
-| KES V9 primary | `passed` | `KingbaseES V009R002C016`; 实机 `lock`、`lock --tree` 通过（exit 0）；未注入 DDL waiter 前置队列场景（`L1/L2_only`）。 |
-| KES V9 standby | `passed` | `KingbaseES V009R002C016`; 实机 `lock`、`lock --tree` 通过（exit 0）；未注入 DDL waiter 前置队列场景（`L1/L2_only`）。 |
+| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; S1：真实 DDL 前驱与 SELECT 排队，lock/PID/table/holder 返回 1，清理后 0。V8 原始队列为旧平面排版；合并后无 PID tree 路由已复验。 |
+| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; 保留此前无阻塞 smoke；未在备库注入 DDL 链；大规模锁风暴仍为 L1/L2_only。 |
+| KES V9 primary | `passed` | `KingbaseES V009R002C016`; S1：真实 DDL 前驱与 SELECT 排队，lock/PID/table/holder 返回 1，清理后 0。V9 修复后树形层级、DDL 前驱与诱饵过滤均实测。 |
+| KES V9 standby | `passed` | `KingbaseES V009R002C016`; 保留此前无阻塞 smoke；未在备库注入 DDL 链；大规模锁风暴仍为 L1/L2_only。 |
+
+
+### 4.1 真实输出示例与证据范围
+
+来源为本机 `/tmp/kbdiag-live-examples/v8/` 与 `v9/` 的干净捕获；已核对 text/JSON/退出码。代码合并基线为 `ca116f2`（包含 `a5ecce8` 与 `8ffcefb`）。片段只截取相关段落；未重新编造数值，也未将未注入的分支改成通过。
+
+**V8 实采摘录** — `v8/s1-tree.txt`，代码 `a5ecce8`。
+
+```text
+[OVERVIEW]
+  waiting : 3 sessions, 3 lock requests
+
+[BLOCKERS]
+  +- PID 28438 | blocks 2 sessions
+     > queued ahead for [DDL queue predecessor] kb_s1.blocked AccessExclusiveLock
+  +- PID 28415 | blocks 1 sessions
+     > kb_s1.blocked RowExclusiveLock
+
+[WAITING]
+  +- PID 28438 | waited 14s | by 28415
+     > AccessExclusiveLock | kb_s1.blocked
+  +- PID 28461 | waited 14s | by 28438
+     > AccessShareLock | kb_s1.blocked
+  +- PID 28484 | waited 13s | by 28438
+     > AccessShareLock | kb_s1.blocked
+```
+
+**V9 实采摘录** — `v9/s1-tree.txt`，代码 `8ffcefb`。
+
+```text
+[OVERVIEW]
+  waiting : 4 sessions, 4 lock requests
+
+[BLOCKING TREE]
+  +- PID 51515 [root holder]
+     > kb_s1.lock_t AccessShareLock
+  | +- PID 51627 [DDL queue predecessor]
+     > queued ahead for [DDL queue predecessor] kb_s1.lock_t AccessExclusiveLock
+  | | +- PID 51739
+  | | +- PID 51851
+  +- PID 51963 [root holder]
+     > kb_s1.decoy AccessShareLock
+  | +- PID 52075
+
+[WAITING]
+  +- PID 51627 | waited 23s | by 51515
+     > AccessExclusiveLock | kb_s1.lock_t
+  +- PID 51739 | waited 21s | by 51627
+     > AccessShareLock | kb_s1.lock_t
+  +- PID 51851 | waited 19s | by 51627
+     > AccessShareLock | kb_s1.lock_t
+  +- PID 52075 | waited 15s | by 51963
+     > AccessExclusiveLock | kb_s1.decoy
+```
+
+V8 原始输出包含真实 DDL 队列，但仍为旧 BLOCKERS 排版：不带 PID 的参数路由缺陷随后在 8ffcefb 修复。V9 示例为修复后实测树形。合并后二进制也已在 V8 验证空 BLOCKING TREE。PID/表过滤只限定显示链，全局 findings 与 JSON 保留完整证据。
 
 ---
 

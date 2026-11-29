@@ -4,7 +4,7 @@ description: "Inspect replication, slots and repmgr metadata, including the actu
 weight: 185
 ---
 
-> **Evidence baseline**: Command smoke tests ran on barn KES V8/V9 primaries and standbys; section 4 lists exact builds, tested paths and untested branches. Only listed paths are marked `passed`; untested scenarios remain `L1/L2_only` or `not_applicable`.
+> **Live evidence (2026-11-29)**: V8/V9 real S1–S6, S8 and S9 fault injection and controlled stress completed; S7 permissions/compatibility were separately verified read-only. Section 4 is node-specific: primary injections are not credited to standbys. Excerpts preserve actual PIDs/counters, with sensitive values sanitized; snapshot values are not fixed thresholds.
 
 ---
 
@@ -44,10 +44,85 @@ Confirm the database shown in output first, then review local role, upstream/dow
 
 | Node | Validation | Exact build / tested scope |
 |---|---|---|
-| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; Live `ha`, `ha repl`, `ha slots` and `ha cluster` passed (exit 0); `ha cluster` showed `db=esrep`. With `repmgrd` inactive, primary fallback identified node1 from the single active primary. |
-| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; Live `ha`, `ha repl`, `ha slots` and `ha cluster` passed (exit 0); `ha cluster` showed `db=esrep`. |
-| KES V9 primary | `passed` | `KingbaseES V009R002C016`; Live `ha`, `ha repl`, `ha slots` and `ha cluster` passed (exit 0); `ha cluster` showed `db=esrep`. With `repmgrd` inactive, primary fallback identified node1 from the single active primary. |
-| KES V9 standby | `passed` | `KingbaseES V009R002C016`; Live `ha`, `ha repl`, `ha slots` and `ha cluster` passed (exit 0); `ha cluster` showed `db=esrep`. |
+| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; S5: inactive slot WARN/1; single-active-primary/recovery-role cluster fallback OK/0 without repmgrd identity; slot dropped and HA restored. |
+| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; S5: real replay pause gives repl.replay_paused WARN/1; replay resumed and repl restored. No promotion, network partition or synchronous-failover injection. |
+| KES V9 primary | `passed` | `KingbaseES V009R002C016`; S5: inactive slot WARN/1; single-active-primary/recovery-role cluster fallback OK/0 without repmgrd identity; slot dropped and HA restored. |
+| KES V9 standby | `passed` | `KingbaseES V009R002C016`; S5: real replay pause gives repl.replay_paused WARN/1; replay resumed and repl restored. No promotion, network partition or synchronous-failover injection. |
+
+
+### 4.1 Real output examples and evidence scope
+
+Sources are clean captures under local `/tmp/kbdiag-live-examples/v8/` and `v9/`, cross-checked with JSON and exit codes. Integrated code baseline: `ca116f2` (contains `a5ecce8` and `8ffcefb`). Excerpts select relevant sections; values are not invented and untested fault branches are not marked passed.
+
+**V8 live excerpt** — `v8/s5-slots.txt`, code `a5ecce8`.
+
+```text
+[OVERVIEW]
+  WARN | slots
+  primary | system@local endpoint=/tmp/.s.KINGBASE.54321 | 2026-11-29T15:34:38Z
+[FINDINGS]
+  WARN slot.inactive: replication slot kbdiag_w2_slot is inactive, retaining no WAL
+[SLOTS]
+  2
+  name            type      active          retained  xmin  xmin age  restart_lsn
+  kbdiag_w2_slot  physical  no              -         -     -         -
+  repmgr_slot_2   physical  yes (pid 1793)  0 bytes   1674  0         0/9943728
+```
+
+**V9 live excerpt** — `v9/s5-slots.txt`, code `8ffcefb`.
+
+```text
+[OVERVIEW]
+  WARN | slots
+  primary | system@local endpoint=/tmp/.s.KINGBASE.54321 | 2026-11-29T15:32:19Z
+[FINDINGS]
+  WARN slot.inactive: replication slot kbdiag_w2_slot is inactive, retaining no WAL
+[SLOTS]
+  2
+  name            type      active          retained  xmin  xmin age  restart_lsn
+  kbdiag_w2_slot  physical  no              -         -     -         -
+  repmgr_slot_2   physical  yes (pid 2348)  0 bytes   1696  0         10/3B463F20
+```
+
+**V9 live excerpt** — `v9/s5-repl.txt`, code `8ffcefb`.
+
+```text
+[OVERVIEW]
+  WARN | repl
+  standby | system@local endpoint=/tmp/.s.KINGBASE.54321 | 2026-11-29T15:32:20Z
+[FINDINGS]
+  WARN repl.replay_paused: WAL replay is paused on this standby (sys_wal_replay_pause()): queries still run, but it
+    falls further behind, and a failover would first have to replay everything received
+[UPSTREAM]
+  status    streaming
+  upstream  <lab-ip>:54321
+  slot      repmgr_slot_2
+  last_msg  7s ago
+[REPLAY]
+  received                   10/3B463F20
+  replayed                   10/3B463F20  (caught up with what was received)
+  last replayed transaction  9s ago
+  paused                     yes
+[DOWNSTREAMS]
+  0
+```
+
+**V8 live excerpt** — `v8/s5-cluster.txt`, code `a5ecce8`.
+
+```text
+[IDENTIFICATION]
+  local identification: recovery role=primary matched the single active primary in repmgr.nodes (fallback; no repmgrd
+    ID/primary_slot_name match)
+[NODES]
+  2  (repmgr metadata in database esrep)
+  id  name   type     upstream  active  priority  location  slot
+  1   node1  primary  -         yes     100       default   repmgr_slot_1
+  2   node2  standby  node1     yes     100       default   repmgr_slot_2
+  this node is node1: repmgr says primary, the database is a primary
+  attached here: node2
+```
+
+The lab used 2c4g VMs and four paced clients for 28 seconds. No disk filling, connection saturation, large lock storm, long soak, live wraparound or expiry fault was attempted. These paths remain not_run or L1/L2_only; system-account injection does not replace the separate S7 permission matrix.
 
 ---
 

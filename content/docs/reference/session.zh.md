@@ -1,10 +1,10 @@
 ---
-title: "session：单个会话钻取"
-description: "查看一个 PID 的 SQL、等待事件、锁与执行进度。"
+title: "session：会话总览与 PID 钻取"
+description: "先看活动会话，再查看单个 PID 的 SQL、等待、锁与执行进度。"
 weight: 20
 ---
 
-> **证据基线**：已在 barn 的 KES V8/V9 主备节点完成命令 smoke test；精确 build、实测范围和未覆盖分支见第 4 节。仅将明确列出的命令路径标为 `passed`；未覆盖场景仍为 `L1/L2_only` 或 `not_applicable`。
+> **实测基线（2026-11-29）**：V8/V9 已完成 S1–S6、S8、S9 真实注入与受控压力；S7 权限/兼容矩阵见同日独立只读验证。第 4 节按节点标明范围，主库注入不算作备库注入。摘录保留真实 PID/计数，敏感值已脱敏；时间点数据不是固定阈值。
 
 ---
 
@@ -19,13 +19,15 @@ weight: 20
 ## 2. 高频用法（直接复制）
 
 ```bash
+kbdiag session
+kbdiag session --wide
 kbdiag session 12345
 kbdiag session 12345 --json
 kbdiag waits
 kbdiag progress
 ```
 
-`session` 需要 PID；其余两条是实例级视图。使用全局连接参数（如 `-h`、`-p`、`-U`、`-d`）连接目标实例。
+`session` 不带 PID 时显示总览（别名 `sessions`），`session <pid>` 钻取单个后端；`session waits` 和 `session progress` 为实例级视图。使用全局连接参数（如 `--host`、`-p`、`-U`、`-d`）连接目标实例。
 
 ---
 
@@ -43,10 +45,77 @@ kbdiag progress
 
 | 节点 | 验证状态 | 精确 build / 实测范围 |
 |---|---|---|
-| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; 实机 `session`、`session waits`、`session progress` 通过（exit 0）。权限抽查：`system` 是 `sys_monitor` 成员且无 redaction；`kbdiag_ro` 非成员，会话敏感字段被遮蔽。 |
-| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; 实机 `session`、`session waits`、`session progress` 通过（exit 0）；未注入特殊 blocker 场景（`L1/L2_only`）。 |
-| KES V9 primary | `passed` | `KingbaseES V009R002C016`; 实机 `session`、`session waits`、`session progress` 通过（exit 0）。权限抽查：`system` 是 `sys_monitor` 成员且无 redaction；`kbdiag_ro` 非成员，会话敏感字段被遮蔽。 |
-| KES V9 standby | `passed` | `KingbaseES V009R002C016`; 实机 `session`、`session waits`、`session progress` 通过（exit 0）；未注入特殊 blocker 场景（`L1/L2_only`）。 |
+| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; S1：持锁者/DDL 详情与 waits 实测；锁 finding 为 WARN/1，短时会话总览仍可 OK/0；S2 holder、S9 负载采集通过。V8 缺少 activity queryid，实时关联明确 unavailable。 |
+| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; 保留此前 session/waits/progress smoke；未在备库注入阻塞链；S2 的角色差异由 txn 实测。 |
+| KES V9 primary | `passed` | `KingbaseES V009R002C016`; S1：持锁者/DDL 详情与 waits 实测；锁 finding 为 WARN/1，短时会话总览仍可 OK/0；S2 holder、S9 负载采集通过。V9 负 queryid 与实时 PID 关联已验证。 |
+| KES V9 standby | `passed` | `KingbaseES V009R002C016`; 保留此前 session/waits/progress smoke；未在备库注入阻塞链；S2 的角色差异由 txn 实测。 |
+
+
+### 4.1 真实输出示例与证据范围
+
+来源为本机 `/tmp/kbdiag-live-examples/v8/` 与 `v9/` 的干净捕获；已核对 text/JSON/退出码。代码合并基线为 `ca116f2`（包含 `a5ecce8` 与 `8ffcefb`）。片段只截取相关段落；未重新编造数值，也未将未注入的分支改成通过。
+
+**V8 实采摘录** — `v8/s1-holder.txt`，代码 `a5ecce8`。
+
+```text
+session  WARN  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321, 2026-11-29T15:34:07Z)
+
+[WARN] lock.waiting  session 28438 has waited 17s for AccessExclusiveLock on kb_s1.blocked, blocked by 28415
+
+[SESSION 28415]
+  user         system
+  database     test
+  application  kbdiag_s1_A
+  client       local
+  type         client backend
+  backend      17s
+  state        idle in transaction  (for 17s)
+  xact         17s
+  query        17s
+  wait         -
+  xid / xmin   1661 / -
+
+[LAST SQL]
+  UPDATE kb_s1.blocked SET v=v+1 WHERE id=1;
+
+[BLOCKING (1)]
+  PID 28438 | APP kbdiag_s1_B | kb_s1.blocked | AccessExclusiveLock | waited 17s
+    > system/test | ALTER TABLE kb_s1.blocked ADD COLUMN extra int;
+
+[HOLDS (2)]
+  object              mode
+  kb_s1.blocked       RowExclusiveLock
+  kb_s1.blocked_pkey  RowExclusiveLock
+```
+
+**V9 实采摘录** — `v9/s6-live-session.txt`，代码 `8ffcefb`。
+
+```text
+session  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321, 2026-11-29T15:35:44Z)
+
+[SESSION 35128]
+  user         system
+  database     test
+  application  kbdiag_s1_sql
+  client       local
+  type         client backend
+  backend      8s
+  state        active  (for 8s)
+  xact         8s
+  query        8s
+  wait         Timeout:SysSleep
+  xid / xmin   - / 2197
+  queryid  -7832994552598117597
+
+[SQL]
+  select pg_sleep(90), 123456789;
+
+[NEXT]
+  kbdiag locks  # global blocking picture
+  kbdiag txn  # transaction horizon and prepared transactions
+```
+
+实验室为 2c4g VM，压力为 4 个限速客户端、28 秒；未写满磁盘、耗尽连接、制造大规模锁风暴、长时 soak、真实回卷或授权过期。这些分支仍为 not_run 或 L1/L2_only；system 账号注入不能替代独立的 S7 权限矩阵。
 
 ---
 

@@ -4,7 +4,7 @@ description: "Inspect full server version/mode, pending_restart parameters and l
 weight: 210
 ---
 
-> **Evidence baseline**: Command smoke tests ran on barn KES V8/V9 primaries and standbys; section 4 lists exact builds, tested paths and untested branches. Only listed paths are marked `passed`; untested scenarios remain `L1/L2_only` or `not_applicable`.
+> **Live evidence (2026-11-29)**: V8/V9 real S1–S6, S8 and S9 fault injection and controlled stress completed; S7 permissions/compatibility were separately verified read-only. Section 4 is node-specific: primary injections are not credited to standbys. Excerpts preserve actual PIDs/counters, with sensitive values sanitized; snapshot values are not fixed thresholds.
 
 ---
 
@@ -43,10 +43,52 @@ Confirm full version, role and mode first. `pending_restart=true` means the runn
 
 | Node | Validation | Exact build / tested scope |
 |---|---|---|
-| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; Live `inst`, `inst params` and `inst license` passed (exit 0); pending-restart and license-expiry edge cases were not induced (`L1/L2_only`). |
-| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; Live `inst`, `inst params` and `inst license` passed (exit 0); pending-restart and license-expiry edge cases were not induced (`L1/L2_only`). |
-| KES V9 primary | `passed` | `KingbaseES V009R002C016`; Live `inst`, `inst params` and `inst license` passed (exit 0); pending-restart and license-expiry edge cases were not induced (`L1/L2_only`). |
-| KES V9 standby | `passed` | `KingbaseES V009R002C016`; Live `inst`, `inst params` and `inst license` passed (exit 0); pending-restart and license-expiry edge cases were not induced (`L1/L2_only`). |
+| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; Merged-binary inst/identity OK/0; previous params/license smoke and S7 permission checks retained. Pending restart and expired-license branches not injected. |
+| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; Previous inst/params/license smoke retained; no new restart or license fault injection on standby. |
+| KES V9 primary | `passed` | `KingbaseES V009R002C016`; Merged-binary inst/identity OK/0; previous params/license smoke and S7 permission checks retained. Pending restart and expired-license branches not injected. |
+| KES V9 standby | `passed` | `KingbaseES V009R002C016`; Previous inst/params/license smoke retained; no new restart or license fault injection on standby. |
+
+
+### 4.1 Real output examples and evidence scope
+
+Sources are clean captures under local `/tmp/kbdiag-live-examples/v8/` and `v9/`, cross-checked with JSON and exit codes. Integrated code baseline: `ca116f2` (contains `a5ecce8` and `8ffcefb`). Excerpts select relevant sections; values are not invented and untested fault branches are not marked passed.
+
+**V8 live excerpt** — `v8/polish-inst.txt`, code `ca116f2`.
+
+```text
+[OVERVIEW]
+  OK | inst.summary
+  KingbaseES V008R006C009B0014 | primary | system@local | 2026-11-29T15:47:48Z
+[FINDINGS]
+  No WARN/FAIL findings in collected evidence; check probe coverage below.
+[INST.IDENTITY]
+  ok, 1 rows
+  full_version=KingbaseES V008R006C009B0014 on aarch64-unknown-linux-gnu, compiled by gcc (GCC) 4.8.5 20150623
+    (NeoKylin 4.8.5-36), 64-bit | server_version_num=120001 | database_mode=oracle | role=primary
+[INST.INFO]
+  ok, 1 rows
+  version=V008R006C009B0014 | start_time=2026-11-29T09:11:14Z | uptime_s=23793.4 | connections=1 | max_connections=100
+    | superuser_reserved_connections=3 | data_directory=/data/kingbase/data | port=54321 | usable_connections=97
+```
+
+**V9 live excerpt** — `v9/polish-inst.txt`, code `ca116f2`.
+
+```text
+[OVERVIEW]
+  OK | inst.summary
+  KingbaseES V009R002C016 | primary | system@local | 2026-11-29T15:47:52Z
+[FINDINGS]
+  No WARN/FAIL findings in collected evidence; check probe coverage below.
+[INST.IDENTITY]
+  ok, 1 rows
+  full_version=KingbaseES V009R002C016 | server_version_num=120001 | database_mode=oracle | role=primary
+[INST.INFO]
+  ok, 1 rows
+  version=V009R002C016 | start_time=2026-11-29T09:11:19Z | uptime_s=23792.9 | connections=2 | max_connections=100 |
+    superuser_reserved_connections=3 | data_directory=/data/kingbase/data | port=54321 | usable_connections=97
+```
+
+The lab used 2c4g VMs and four paced clients for 28 seconds. No disk filling, connection saturation, large lock storm, long soak, live wraparound or expiry fault was attempted. These paths remain not_run or L1/L2_only; system-account injection does not replace the separate S7 permission matrix.
 
 ---
 

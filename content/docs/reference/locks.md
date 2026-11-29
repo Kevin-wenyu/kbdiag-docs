@@ -4,7 +4,7 @@ description: "Inspect lock waits, blocker trees and predecessors in DDL queues."
 weight: 30
 ---
 
-> **Evidence baseline**: Command smoke tests ran on barn KES V8/V9 primaries and standbys; section 4 lists exact builds, tested paths and untested branches. Only listed paths are marked `passed`; untested scenarios remain `L1/L2_only` or `not_applicable`.
+> **Live evidence (2026-11-29)**: V8/V9 real S1–S6, S8 and S9 fault injection and controlled stress completed; S7 permissions/compatibility were separately verified read-only. Section 4 is node-specific: primary injections are not credited to standbys. Excerpts preserve actual PIDs/counters, with sensitive values sanitized; snapshot values are not fixed thresholds.
 
 ---
 
@@ -43,10 +43,66 @@ Start at the tree root to identify a direct blocker, then follow waiter branches
 
 | Node | Validation | Exact build / tested scope |
 |---|---|---|
-| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; Live `lock` and `lock --tree` passed (exit 0); a queued DDL predecessor chain was not induced (`L1/L2_only`). |
-| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; Live `lock` and `lock --tree` passed (exit 0); a queued DDL predecessor chain was not induced (`L1/L2_only`). |
-| KES V9 primary | `passed` | `KingbaseES V009R002C016`; Live `lock` and `lock --tree` passed (exit 0); a queued DDL predecessor chain was not induced (`L1/L2_only`). |
-| KES V9 standby | `passed` | `KingbaseES V009R002C016`; Live `lock` and `lock --tree` passed (exit 0); a queued DDL predecessor chain was not induced (`L1/L2_only`). |
+| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; S1: real DDL predecessor and queued SELECTs, lock/PID/table/holder exits 1; restored 0. Original V8 queue capture is flat; merged no-PID tree routing smoke reverified. |
+| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; Prior clean lock smoke retained; no standby DDL-chain injection. Large lock storms remain L1/L2_only. |
+| KES V9 primary | `passed` | `KingbaseES V009R002C016`; S1: real DDL predecessor and queued SELECTs, lock/PID/table/holder exits 1; restored 0. Reverified nested tree, DDL predecessor and unrelated-chain display filter. |
+| KES V9 standby | `passed` | `KingbaseES V009R002C016`; Prior clean lock smoke retained; no standby DDL-chain injection. Large lock storms remain L1/L2_only. |
+
+
+### 4.1 Real output examples and evidence scope
+
+Sources are clean captures under local `/tmp/kbdiag-live-examples/v8/` and `v9/`, cross-checked with JSON and exit codes. Integrated code baseline: `ca116f2` (contains `a5ecce8` and `8ffcefb`). Excerpts select relevant sections; values are not invented and untested fault branches are not marked passed.
+
+**V8 live excerpt** — `v8/s1-tree.txt`, code `a5ecce8`.
+
+```text
+[OVERVIEW]
+  waiting : 3 sessions, 3 lock requests
+
+[BLOCKERS]
+  +- PID 28438 | blocks 2 sessions
+     > queued ahead for [DDL queue predecessor] kb_s1.blocked AccessExclusiveLock
+  +- PID 28415 | blocks 1 sessions
+     > kb_s1.blocked RowExclusiveLock
+
+[WAITING]
+  +- PID 28438 | waited 14s | by 28415
+     > AccessExclusiveLock | kb_s1.blocked
+  +- PID 28461 | waited 14s | by 28438
+     > AccessShareLock | kb_s1.blocked
+  +- PID 28484 | waited 13s | by 28438
+     > AccessShareLock | kb_s1.blocked
+```
+
+**V9 live excerpt** — `v9/s1-tree.txt`, code `8ffcefb`.
+
+```text
+[OVERVIEW]
+  waiting : 4 sessions, 4 lock requests
+
+[BLOCKING TREE]
+  +- PID 51515 [root holder]
+     > kb_s1.lock_t AccessShareLock
+  | +- PID 51627 [DDL queue predecessor]
+     > queued ahead for [DDL queue predecessor] kb_s1.lock_t AccessExclusiveLock
+  | | +- PID 51739
+  | | +- PID 51851
+  +- PID 51963 [root holder]
+     > kb_s1.decoy AccessShareLock
+  | +- PID 52075
+
+[WAITING]
+  +- PID 51627 | waited 23s | by 51515
+     > AccessExclusiveLock | kb_s1.lock_t
+  +- PID 51739 | waited 21s | by 51627
+     > AccessShareLock | kb_s1.lock_t
+  +- PID 51851 | waited 19s | by 51627
+     > AccessShareLock | kb_s1.lock_t
+  +- PID 52075 | waited 15s | by 51963
+     > AccessExclusiveLock | kb_s1.decoy
+```
+
+The original V8 capture contains the real DDL queue but uses the older flat BLOCKERS layout: the no-PID flag-routing defect was subsequently fixed in 8ffcefb. The V9 capture shows the reverified nested tree. The merged binary also renders an empty BLOCKING TREE on V8. PID/table filters narrow the displayed chain; global findings and JSON retain the full evidence.
 
 ---
 

@@ -4,7 +4,7 @@ description: "排查 WAL 规模与保留、归档积压和 checkpoint/bgwriter �
 weight: 205
 ---
 
-> **证据基线**：已在 barn 的 KES V8/V9 主备节点完成命令 smoke test；精确 build、实测范围和未覆盖分支见第 4 节。仅将明确列出的命令路径标为 `passed`；未覆盖场景仍为 `L1/L2_only` 或 `not_applicable`。
+> **实测基线（2026-11-29）**：V8/V9 已完成 S1–S6、S8、S9 真实注入与受控压力；S7 权限/兼容矩阵见同日独立只读验证。第 4 节按节点标明范围，主库注入不算作备库注入。摘录保留真实 PID/计数，敏感值已脱敏；时间点数据不是固定阈值。
 
 ---
 
@@ -43,11 +43,60 @@ WAL 大小与 `max_wal_size`、`wal_keep_segments`、归档状态和 slot 保留
 
 | 节点 | 验证状态 | 精确 build / 实测范围 |
 |---|---|---|
-| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; 实机 `wal`、`wal archive`、`wal checkpoint` 通过（exit 0）；未注入归档积压或 checkpoint 压力场景（`L1/L2_only`）。 |
-| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; 实机 `wal`、`wal archive`、`wal checkpoint` 通过（exit 0）；未注入归档积压或 checkpoint 压力场景（`L1/L2_only`）。 |
-| KES V9 primary | `passed` | `KingbaseES V009R002C016`; 实机 `wal`、`wal archive`、`wal checkpoint` 通过（exit 0）；未注入归档积压或 checkpoint 压力场景（`L1/L2_only`）。 |
-| KES V9 standby | `passed` | `KingbaseES V009R002C016`; 实机 `wal`、`wal archive`、`wal checkpoint` 通过（exit 0）；未注入归档积压或 checkpoint 压力场景（`L1/L2_only`）。 |
+| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; S5：实采 WAL 位置、目录与 inactive slot 保留信息，WAL 为 OK/0；S9 负载中采集完成；未强制造归档失败或 WAL 耗尽。 |
+| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; 保留此前 WAL/archive/checkpoint smoke；未在备库注入 WAL 耗尽或归档失败。 |
+| KES V9 primary | `passed` | `KingbaseES V009R002C016`; S5：实采 WAL 位置、目录与 inactive slot 保留信息，WAL 为 OK/0；S9 负载中采集完成；未强制造归档失败或 WAL 耗尽。 |
+| KES V9 standby | `passed` | `KingbaseES V009R002C016`; 保留此前 WAL/archive/checkpoint smoke；未在备库注入 WAL 耗尽或归档失败。 |
 | standby checkpoint | `passed` | 命令已运行；输出展示 restartpoint attempts，不套用主库比例。 |
+
+
+### 4.1 真实输出示例与证据范围
+
+来源为本机 `/tmp/kbdiag-live-examples/v8/` 与 `v9/` 的干净捕获；已核对 text/JSON/退出码。代码合并基线为 `ca116f2`（包含 `a5ecce8` 与 `8ffcefb`）。片段只截取相关段落；未重新编造数值，也未将未注入的分支改成通过。
+
+**V8 实采摘录** — `v8/s5-wal.txt`，代码 `a5ecce8`。
+
+```text
+[OVERVIEW]
+  OK | wal
+  primary | system@local endpoint=/tmp/.s.KINGBASE.54321 | 2026-11-29T15:34:40Z
+[FINDINGS]
+  No WARN/FAIL findings in collected evidence; check probe coverage below.
+[POSITION]
+  lsn   0/9943728
+  file  000000010000000000000009
+[SYS_WAL]
+  6 files, 80 MB
+[WHAT KEEPS WAL HERE]
+  max_wal_size         1024 MB
+  wal_keep_segments    0 bytes  (0 x 16 MB)
+  slot kbdiag_w2_slot  -  (inactive: kbdiag slots)
+  slot repmgr_slot_2   0 bytes  (active)
+  archiving            0 .ready files waiting
+```
+
+**V9 实采摘录** — `v9/s5-wal.txt`，代码 `8ffcefb`。
+
+```text
+[OVERVIEW]
+  OK | wal
+  primary | system@local endpoint=/tmp/.s.KINGBASE.54321 | 2026-11-29T15:32:24Z
+[FINDINGS]
+  No WARN/FAIL findings in collected evidence; check probe coverage below.
+[POSITION]
+  lsn   10/3B463F20
+  file  00000001000000100000003B
+[SYS_WAL]
+  63 files, 992 MB
+[WHAT KEEPS WAL HERE]
+  max_wal_size         1024 MB
+  wal_keep_segments    0 bytes  (0 x 16 MB)
+  slot kbdiag_w2_slot  -  (inactive: kbdiag slots)
+  slot repmgr_slot_2   0 bytes  (active)
+  archiving            0 .ready files waiting
+```
+
+实验室为 2c4g VM，压力为 4 个限速客户端、28 秒；未写满磁盘、耗尽连接、制造大规模锁风暴、长时 soak、真实回卷或授权过期。这些分支仍为 not_run 或 L1/L2_only；system 账号注入不能替代独立的 S7 权限矩阵。
 
 ---
 

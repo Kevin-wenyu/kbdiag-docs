@@ -4,7 +4,7 @@ description: "找出长事务、prepared 事务及持有最老 xmin 的线索。
 weight: 200
 ---
 
-> **证据基线**：已在 barn 的 KES V8/V9 主备节点完成命令 smoke test；精确 build、实测范围和未覆盖分支见第 4 节。仅将明确列出的命令路径标为 `passed`；未覆盖场景仍为 `L1/L2_only` 或 `not_applicable`。
+> **实测基线（2026-11-29）**：V8/V9 已完成 S1–S6、S8、S9 真实注入与受控压力；S7 权限/兼容矩阵见同日独立只读验证。第 4 节按节点标明范围，主库注入不算作备库注入。摘录保留真实 PID/计数，敏感值已脱敏；时间点数据不是固定阈值。
 
 ---
 
@@ -42,11 +42,96 @@ kbdiag txn --json
 
 | 节点 | 验证状态 | 精确 build / 实测范围 |
 |---|---|---|
-| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; 实机 `txn` 通过（exit 0）；未注入 prepared 事务或极端 horizon 场景（`L1/L2_only`）。 |
-| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; 实机 `txn` 通过（exit 0）；备库的 prepared-transaction probe 为 `not_applicable`。 |
-| KES V9 primary | `passed` | `KingbaseES V009R002C016`; 实机 `txn` 通过（exit 0）；识别到 8 字节 xid 能力，但未注入 wraparound 边界（`L1/L2_only`）。 |
-| KES V9 standby | `passed` | `KingbaseES V009R002C016`; 实机 `txn` 通过（exit 0）；备库 prepared-transaction probe 为 `not_applicable`；8 字节 xid 边界仍为 `L1/L2_only`。 |
+| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; S2：真实长事务与 PREPARE TRANSACTION，测试阈值显式设为 1 秒，两项均 WARN/1；独立 SQL 核对 PID/xmin；回滚清理后 OK/0。 |
+| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; S2：txn 为 OK/0，prepared probe 为 not_applicable；备库无法查看主库 2PC；最终干净 txn 通过。 |
+| KES V9 primary | `passed` | `KingbaseES V009R002C016`; S2：真实长事务与 PREPARE TRANSACTION，测试阈值显式设为 1 秒，两项均 WARN/1；独立 SQL 核对 PID/xmin；回滚清理后 OK/0。 |
+| KES V9 standby | `passed` | `KingbaseES V009R002C016`; S2：txn 为 OK/0，prepared probe 为 not_applicable；备库无法查看主库 2PC；最终干净 txn 通过。 |
 | standby / prepared 部分 | `not_applicable` | 主库 2PC 不会出现在备库视图；本次备库 probe 确认此状态。 |
+
+
+### 4.1 真实输出示例与证据范围
+
+来源为本机 `/tmp/kbdiag-live-examples/v8/` 与 `v9/` 的干净捕获；已核对 text/JSON/退出码。代码合并基线为 `ca116f2`（包含 `a5ecce8` 与 `8ffcefb`）。片段只截取相关段落；未重新编造数值，也未将未注入的分支改成通过。
+
+**V8 实采摘录** — `v8/s2-txn.txt`，代码 `a5ecce8`。
+
+```text
+txn  WARN  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321, 2026-11-29T15:36:05Z)
+
+[WARN] txn.long  session 32072 has had a transaction open for 4s, now idle in transaction
+  verify: kbdiag session 32072  # what it is running, which locks it holds, whether it blocks anyone
+
+[WARN] txn.prepared  two-phase transaction kbdiag_s2 prepared 2s ago and not finished, holding back the vacuum horizon
+  fix: ROLLBACK PREPARED 'kbdiag_s2'  # check with the application whether to commit (COMMIT PREPARED) or roll back; run it connected to database test, outside a transaction block
+
+[OVERVIEW]
+  oldest observed xid/xmin : 1681
+  +- horizon holder : 2PC kbdiag_s2
+  +- horizon holder : backend PID 32072 xmin
+  incomplete : slot.list not collected
+  > an older horizon holder may exist
+
+[OPEN TRANSACTIONS]
+  open : 1 | hidden/untracked without visible xid : 0
+  +- PID 32072 | idle in transaction | xact 4s
+     > xid=- xmin=1681 | system/test
+     > SELECT count(*) FROM sys_class;
+
+[PREPARED TRANSACTIONS]
+  prepared : 1
+  +- 2PC | xid 1681 | age 2s
+     > gid=kbdiag_s2 | system/test
+
+[NEXT]
+  - inspect horizon/transaction: kbdiag session 32072
+  - verify 2PC owner and outcome: kbdiag txn --json
+  - inspect lock impact: kbdiag lock --tree
+```
+
+**V9 实采摘录** — `v9/s2-txn.txt`，代码 `8ffcefb`。
+
+```text
+txn  WARN  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321, 2026-11-29T15:34:49Z)
+
+[WARN] txn.long  session 32153 has had a transaction open for 5s, now idle in transaction
+  verify: kbdiag session 32153  # what it is running, which locks it holds, whether it blocks anyone
+
+[WARN] txn.prepared  two-phase transaction kbdiag_s2 prepared 3s ago and not finished, holding back the vacuum horizon
+  fix: ROLLBACK PREPARED 'kbdiag_s2'  # check with the application whether to commit (COMMIT PREPARED) or roll back; run it connected to database test, outside a transaction block
+
+[OVERVIEW]
+  oldest observed xid/xmin : 2190
+  +- horizon holder : backend PID 32153 xid
+  +- horizon holder : backend PID 32153 xmin
+  incomplete : slot.list not collected
+  > an older horizon holder may exist
+
+[OPEN TRANSACTIONS]
+  open : 1 | hidden/untracked without visible xid : 0
+  +- PID 32153 | idle in transaction | xact 5s
+     > xid=2190 xmin=2190 | system/test
+     > select * from kb_s1.tx;
+
+[PREPARED TRANSACTIONS]
+  prepared : 1
+  +- 2PC | xid 2191 | age 3s
+     > gid=kbdiag_s2 | system/test
+
+[NEXT]
+  - inspect horizon/transaction: kbdiag session 32153
+  - verify 2PC owner and outcome: kbdiag txn --json
+  - inspect lock impact: kbdiag lock --tree
+```
+
+**V9 实采摘录** — `v9/s2-standby.txt`，代码 `8ffcefb`。
+
+```text
+[PREPARED TRANSACTIONS]
+  txn.prepared: not_applicable
+  > a standby cannot see the primary's two-phase transactions: run kbdiag txn on the primary
+```
+
+实验室为 2c4g VM，压力为 4 个限速客户端、28 秒；未写满磁盘、耗尽连接、制造大规模锁风暴、长时 soak、真实回卷或授权过期。这些分支仍为 not_run 或 L1/L2_only；system 账号注入不能替代独立的 S7 权限矩阵。
 
 ---
 
