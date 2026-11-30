@@ -1,193 +1,193 @@
 {
- "sections": [
-  "hero",
-  "code-plate",
-  "cards",
-  "capabilities",
-  "faq",
-  "cta"
- ],
- "hero": {
-  "align": "center",
-  "eyebrow": "KINGBASEES · 命令行诊断",
-  "title_lines": [
-   {
-    "words": [
-     {
-      "text": "kbdiag"
-     }
-    ]
-   },
-   {
-    "words": [
-     {
-      "text": "给结论、给证据、给下一步"
-     }
-    ]
-   }
+  "sections": [
+    "hero",
+    "code-plate",
+    "cards",
+    "capabilities",
+    "faq",
+    "cta"
   ],
-  "lead": "面向 KingbaseES 的命令行诊断工具。单个静态二进制，对运行中的实例做一次只读查询，告诉你发现了什么、依据是什么、下一步该跑哪条命令。",
-  "actions": [
-   {
-    "label": "开始第一次检查",
+  "hero": {
+    "align": "center",
+    "eyebrow": "KINGBASEES · 命令行诊断",
+    "title_lines": [
+      {
+        "words": [
+          {
+            "text": "kbdiag"
+          }
+        ]
+      },
+      {
+        "words": [
+          {
+            "text": "给结论、给证据、给下一步"
+          }
+        ]
+      }
+    ],
+    "lead": "面向 KES V8R6 + V9 的只读诊断工具。单个静态二进制，17 个规范命令；给结论、给证据、给下一步。",
+    "actions": [
+      {
+        "label": "开始第一次检查",
+        "url": "docs/get-started/",
+        "style": "primary",
+        "icon": "fa-solid fa-terminal"
+      },
+      {
+        "label": "了解全部功能",
+        "url": "docs/features/",
+        "style": "ghost"
+      },
+      {
+        "label": "GitHub",
+        "url": "https://github.com/Kevin-wenyu/kbdiag",
+        "style": "ghost"
+      }
+    ]
+  },
+  "code-plate": {
+    "eyebrow": "从一个问题开始",
+    "title": "这是个什么实例？有没有卡住的？",
+    "desc": "以下是命令使用示例，不是现场执行结果。先编译二进制并拷到数据库主机。",
+    "lang": "bash",
+    "code": "kbdiag status\nkbdiag check --html ./patrol.html\nkbdiag lock --tree\nkbdiag session <pid>\nkbdiag sql top"
+  },
+  "cards": {
+    "eyebrow": "按问题找到入口",
+    "title": "17 个命令，六组入口",
+    "columns": 3,
+    "items": [
+      {
+        "title": "总入口",
+        "desc": "status, check",
+        "url": "docs/reference/#group-0",
+        "icon": "fa-solid fa-terminal"
+      },
+      {
+        "title": "运行与并发",
+        "desc": "session, lock, txn, progress",
+        "url": "docs/reference/#group-1",
+        "icon": "fa-solid fa-terminal"
+      },
+      {
+        "title": "工作负载",
+        "desc": "sql",
+        "url": "docs/reference/#group-2",
+        "icon": "fa-solid fa-terminal"
+      },
+      {
+        "title": "存储与对象",
+        "desc": "space, object, vacuum, freeze",
+        "url": "docs/reference/#group-3",
+        "icon": "fa-solid fa-terminal"
+      },
+      {
+        "title": "持久化与刷盘",
+        "desc": "wal, checkpoint",
+        "url": "docs/reference/#group-4",
+        "icon": "fa-solid fa-terminal"
+      },
+      {
+        "title": "复制与实例",
+        "desc": "repl, slots, cluster, server",
+        "url": "docs/reference/#group-5",
+        "icon": "fa-solid fa-terminal"
+      }
+    ]
+  },
+  "capabilities": {
+    "eyebrow": "看 · 查 · 顺藤摸瓜",
+    "title": "每条 finding 都告诉你下一步看哪里",
+    "items": [
+      {
+        "ref": "01 / 看",
+        "title": "先拿到事实",
+        "bullets": [
+          "实例连得上吗？是什么角色？连接快满了吗？",
+          "退出码就是结论：0 OK，1 WARN，2 FAIL，3 UNKNOWN。"
+        ],
+        "url": "docs/get-started/",
+        "visual": {
+          "type": "code",
+          "title": "kbdiag",
+          "lines": [
+            {
+              "text": "~/kbdiag status"
+            },
+            {
+              "text": "echo $?"
+            }
+          ]
+        }
+      },
+      {
+        "ref": "02 / 查",
+        "title": "单个维度深查",
+        "bullets": [
+          "按作用域选择命令：实例、当前库或 esrep 元数据库。",
+          "缺失、遮蔽与不适用分别展示。"
+        ],
+        "url": "docs/features/",
+        "visual": {
+          "type": "code",
+          "title": "kbdiag",
+          "lines": [
+            {
+              "text": "kbdiag session waits"
+            },
+            {
+              "text": "kbdiag lock --tree"
+            },
+            {
+              "text": "kbdiag sql show --id=-123"
+            }
+          ]
+        }
+      },
+      {
+        "ref": "03 / 顺藤摸瓜",
+        "title": "照 verify 行继续",
+        "bullets": [
+          "每条 finding 都打印下一步要跑的命令，比如去看挡路的会话。",
+          "建议的处理语句只打印，不执行。"
+        ],
+        "url": "docs/scenarios/",
+        "visual": {
+          "type": "code",
+          "title": "kbdiag",
+          "lines": [
+            {
+              "text": "verify: kbdiag session 435308"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "faq": {
+    "title": "开始之前",
+    "style": "flat",
+    "items": [
+      {
+        "question": "数据库主机上要装什么？",
+        "answer": "只要这一个二进制。它自己实现线协议，不需要 ksql 或任何运行时；以 kingbase OS 用户走本地 socket 连接即可。"
+      },
+      {
+        "question": "它会改我的数据库吗？",
+        "answer": "不会。每个连接都是只读事务并设了 lock_timeout。ROLLBACK PREPARED 之类的处理语句只打印出来让你判断，从不执行。"
+      },
+      {
+        "question": "支持哪些版本？",
+        "answer": "支持 KES V8R6 + V9，按能力选择 SQL；repmgr 拓扑由 cluster 单独检查。shell 工具线已冻结。"
+      }
+    ]
+  },
+  "cta": {
+    "title": "开始第一次检查",
+    "text": "复制二进制到 KES V8R6 或 V9 主机，先运行 status，再用 check --html 保存离线报告。",
+    "label": "打开快速开始",
     "url": "docs/get-started/",
-    "style": "primary",
-    "icon": "fa-solid fa-terminal"
-   },
-   {
-    "label": "了解全部功能",
-    "url": "docs/features/",
-    "style": "ghost"
-   },
-   {
-    "label": "GitHub",
-    "url": "https://github.com/Kevin-wenyu/kbdiag",
-    "style": "ghost"
-   }
-  ]
- },
- "code-plate": {
-  "eyebrow": "从一个问题开始",
-  "title": "这是个什么实例？有没有卡住的？",
-  "desc": "以下是命令使用示例，不是现场执行结果。先编译二进制并拷到数据库主机。",
-  "lang": "bash",
-  "code": "# 1. 这是个什么实例，连接快满了吗？\n~/kbdiag status\n\n# 2. 有没有人在等锁，被谁挡住？\n~/kbdiag locks\n\n# 3. 顺着 finding 的 verify 行往下看\n~/kbdiag session <pid>"
- },
- "cards": {
-  "eyebrow": "按问题找到入口",
-  "title": "七条命令，回答六类问题",
-  "columns": 3,
-  "items": [
-   {
-    "title": "实例概况",
-    "desc": "版本、角色、运行时长、各库大小；连接快满时 WARN/FAIL。",
-    "url": "docs/features/#instance",
-    "icon": "fa-solid fa-server"
-   },
-   {
-    "title": "会话",
-    "desc": "谁连着、谁 idle in transaction，以及单个会话在干什么。",
-    "url": "docs/features/#sessions",
-    "icon": "fa-solid fa-users"
-   },
-   {
-    "title": "锁",
-    "desc": "谁在等锁，被哪个会话直接挡住。",
-    "url": "docs/features/#locks",
-    "icon": "fa-solid fa-lock"
-   },
-   {
-    "title": "事务",
-    "desc": "开了太久的事务，以及被遗忘的两阶段事务。",
-    "url": "docs/features/#txn",
-    "icon": "fa-solid fa-clock-rotate-left"
-   },
-   {
-    "title": "等待事件",
-    "desc": "按等待事件和状态汇总会话。",
-    "url": "docs/features/#waits",
-    "icon": "fa-solid fa-hourglass-half"
-   },
-   {
-    "title": "复制槽",
-    "desc": "未激活的槽：一直保留 WAL、压着清理视界。",
-    "url": "docs/features/#slots",
-    "icon": "fa-solid fa-link"
-   }
-  ]
- },
- "capabilities": {
-  "eyebrow": "看 · 查 · 顺藤摸瓜",
-  "title": "每条 finding 都告诉你下一步看哪里",
-  "items": [
-   {
-    "ref": "01 / 看",
-    "title": "先拿到事实",
-    "bullets": [
-     "实例连得上吗？是什么角色？连接快满了吗？",
-     "退出码就是结论：0 OK，1 WARN，2 FAIL，3 UNKNOWN。"
-    ],
-    "url": "docs/get-started/",
-    "visual": {
-     "type": "code",
-     "title": "kbdiag",
-     "lines": [
-      {
-       "text": "~/kbdiag status"
-      },
-      {
-       "text": "echo $?"
-      }
-     ]
-    }
-   },
-   {
-    "ref": "02 / 查",
-    "title": "单个维度深查",
-    "bullets": [
-     "会话、锁、事务、等待、复制槽各有一条命令。",
-     "判定覆盖全部行，--limit 只影响显示。"
-    ],
-    "url": "docs/features/",
-    "visual": {
-     "type": "code",
-     "title": "kbdiag",
-     "lines": [
-      {
-       "text": "~/kbdiag sessions"
-      },
-      {
-       "text": "~/kbdiag locks"
-      },
-      {
-       "text": "~/kbdiag txn"
-      }
-     ]
-    }
-   },
-   {
-    "ref": "03 / 顺藤摸瓜",
-    "title": "照 verify 行继续",
-    "bullets": [
-     "每条 finding 都打印下一步要跑的命令，比如去看挡路的会话。",
-     "建议的处理语句只打印，不执行。"
-    ],
-    "url": "docs/scenarios/",
-    "visual": {
-     "type": "code",
-     "title": "kbdiag",
-     "lines": [
-      {
-       "text": "verify: kbdiag session 435308"
-      }
-     ]
-    }
-   }
-  ]
- },
- "faq": {
-  "title": "开始之前",
-  "style": "flat",
-  "items": [
-   {
-    "question": "数据库主机上要装什么？",
-    "answer": "只要这一个二进制。它自己实现线协议，不需要 ksql 或任何运行时；以 kingbase OS 用户走本地 socket 连接即可。"
-   },
-   {
-    "question": "它会改我的数据库吗？",
-    "answer": "不会。每个连接都是只读事务并设了 lock_timeout。ROLLBACK PREPARED 之类的处理语句只打印出来让你判断，从不执行。"
-   },
-   {
-    "question": "原来的 shell 版呢？",
-    "answer": "kbdiag 2.0 是 Go 重写版，首个版本覆盖会话、锁、事务、等待、实例概况和复制槽。shell 版（v1.x）已冻结，需要它的其他命令请用 v1.0.0。"
-   }
-  ]
- },
- "cta": {
-  "title": "开始第一次检查",
-  "text": "编译静态二进制，拷到 KingbaseES V8R6 主机，从 status 和 sessions 开始。",
-  "label": "打开快速开始",
-  "url": "docs/get-started/",
-  "style": "primary"
- }
+    "style": "primary"
+  }
 }

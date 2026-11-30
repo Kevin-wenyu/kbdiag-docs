@@ -1,20 +1,16 @@
 ---
 title: "space: filesystem and database capacity"
 description: "Review data/WAL/tablespace filesystems, database sizes and WAL retention clues."
-weight: 15
+weight: 80
 ---
 
-> **Live evidence (2026-11-29)**: V8/V9 real S1–S6, S8 and S9 fault injection and controlled stress completed; S7 permissions/compatibility were separately verified read-only. Section 4 is node-specific: primary injections are not credited to standbys. Excerpts preserve actual PIDs/counters, with sensitive values sanitized; snapshot values are not fixed thresholds.
-
----
+> Historical evidence retains original command names, operation IDs, PIDs and counters. Old routes inside captures are not current recipes; use section 2. JSON operation IDs remain compatible. Renaming a page does not upgrade untested branches to passed.
 
 ## 1. When to run (scope & boundaries)
 
 `kbdiag space` summarizes filesystems containing the data directory, `sys_wal` and tablespace directories (same filesystems are grouped), WAL file count/size, databases and tablespaces. Disk `statfs` is local-only; remotely, `space.disk` is `not_applicable`.
 
 The only space FAIL rule is free space below one WAL segment on the filesystem containing the data directory or WAL directory, reported as `space.disk_full` per filesystem. Other values are descriptive; missing, remote-inapplicable or privilege-masked data must not be read as OK.
-
----
 
 ## 2. Common recipes
 
@@ -26,15 +22,11 @@ kbdiag --host /tmp -p 54321 space
 
 A local Unix socket can read local filesystems. Hosts and ports may be forwarded; confirm that the connection reaches the database host before relying on disk measurements.
 
----
-
 ## 3. SQL executed & production impact
 
 Filesystem capacity comes from local `statfs`; WAL, database and tablespace accounting reads database system views/catalogs. Collection is read-only; it does not walk application table contents or remove WAL/archive files.
 
 The free-space threshold is one WAL segment, not a fixed percentage. Interpret WAL directory size together with `max_wal_size`, `wal_keep_segments`, replication slots and archive state; exceeding one soft limit alone does not prove a problem. Failure to read one tablespace must not erase conclusions about other filesystems.
-
----
 
 ## 4. Reading the output & dual-version validation matrix
 
@@ -91,13 +83,11 @@ Sources are clean captures under local `/tmp/kbdiag-live-examples/v8/` and `v9/`
 
 The lab used 2c4g VMs and four paced clients for 28 seconds. No disk filling, connection saturation, large lock storm, long soak, live wraparound or expiry fault was attempted. These paths remain not_run or L1/L2_only; system-account injection does not replace the separate S7 permission matrix.
 
----
-
 ## 5. What to do next
 
 | Signal | Next step |
 |---|---|
 | Data/WAL filesystem has less than one WAL segment free | `kbdiag wal` to inspect WAL/checkpoints, then free space through approved operations |
-| WAL volume keeps growing | `kbdiag ha slots` to check retention slots and `kbdiag wal archive` for backlog |
+| WAL volume keeps growing | `kbdiag slots` to check retention slots and `kbdiag wal archive` for backlog |
 | Tablespace is short on space | Check its mount, capacity and filesystem |
 | Remote disk is not_applicable | Run locally on the database host before assessing filesystem capacity |

@@ -1,97 +1,54 @@
 ---
 title: "Your first check"
-description: "Build the binary, install it on the database host, connect, and read the verdict and exit code."
+description: "Build, connect, patrol and follow a canonical command."
 weight: 30
 ---
 
-Build kbdiag once, copy it to the **KingbaseES host**, and run `status` and `sessions`. Then decide what needs a closer look.
+## 1. Prepare and install {#install}
 
-## 1. Prepare {#requirements}
-
-- A running KingbaseES V8R6 instance (tested on V008R006C009B0014).
-- Access to the `kingbase` OS user on the database host.
-- A machine with Go (the version in the repository's `go.mod`) and git, to build the binary. It can be your laptop; the database host needs nothing but the binary.
-
-## 2. Build and install {#install}
-
-On the build machine:
+Use a KES V8R6 or V9 instance. Build using the Go version required by the source repository's go.mod, then copy the static binary to the database host. Choose GOARCH=arm64 for ARM.
 
 ```bash
 git clone https://github.com/Kevin-wenyu/kbdiag.git
 cd kbdiag
-GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$(git describe --tags --match 'v2*' --always)" -o kbdiag ./cmd/kbdiag
+GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -o kbdiag ./cmd/kbdiag
 scp kbdiag kingbase@db-host:~/kbdiag
 ```
+On the host, use your approved OS account and `chmod +x ~/kbdiag`. Run `~/kbdiag --version` to confirm the installed binary.
 
-Use `GOARCH=arm64` for ARM hosts. The result is one static file with no runtime dependencies, so an offline host only needs the file copied over.
+## 2. Connect {#connection}
 
-On the database host:
+Defaults: `--host /tmp`, `-p 54321`, `-d test`, `-U system`; the socket is `/tmp/.s.KINGBASE.54321`. Use `--host <hostname>` for TCP. Passwords come from PGPASSWORD or ~/.pgpass; keep them out of command examples and shared output. `--timeout` bounds each query and `--total-timeout` bounds the whole operation, including connection.
 
-```bash
-sudo -iu kingbase
-chmod +x ~/kbdiag
-~/kbdiag --version
-```
+Use an approved monitoring account. `sys_monitor` can reveal fields hidden from ordinary users; a missing privilege is reported, not silently treated as empty. TCP cannot provide local database-host filesystem measurements.
 
-## 3. Connect {#connection}
-
-By default kbdiag connects over the local socket `/tmp/.s.KINGBASE.54321` to database `test` as user `system`, the way `ksql test system` does. Change the target with flags:
-
-| Flag | Default |
-|---|---|
-| `--host` | `/tmp` (socket directory); a host name or IP for TCP |
-| `-p, --port` | `54321` |
-| `-d, --dbname` | `test` |
-| `-U, --user` | `system` |
-| `--timeout` | `10s` per query |
-
-The password comes from `PGPASSWORD` or `~/.pgpass`. If kbdiag cannot connect, it prints the error and exits with 69; check the port, socket directory and `sys_hba.conf` before anything else.
-
-An account without a monitoring role cannot see other sessions' state, timings or SQL. kbdiag lists those fields under `redacted` and answers UNKNOWN rather than OK; grant `sys_monitor` or use `system` for the full picture.
-
-## 4. Run your first checks {#run-check}
+## 3. Run {#run-check}
 
 ```bash
 ~/kbdiag status
-echo "exit code: $?"
-~/kbdiag sessions
-echo "exit code: $?"
+~/kbdiag check --html ./patrol.html
+echo $?
+~/kbdiag session
+~/kbdiag lock --tree
+~/kbdiag sql top
 ```
+The HTML report reuses the same collected facts, omits raw SQL by default and writes atomically with mode 0600. Review it before sharing. The report begins with a simplified command/verdict header or `[OVERVIEW]`, followed by evidence and `[NEXT]`; exact layout depends on the command. See the output guide for a clearly labeled schematic and preserved real captures.
 
-Read `$?` right after the command; the next command replaces it. `status` tells you what the instance is and whether its basics hold: connections, replication, disk. `sessions` shows who holds the connections and which sessions are doing something, and warns about sessions left idle in transaction.
+## 4. Read exit codes {#exit-codes}
 
-## 5. Read the verdict and exit code {#exit-codes}
+| Code | Meaning |
+|---|---|
+| 0 | OK within collected scope |
+| 1 | WARN: investigate the finding |
+| 2 | FAIL: urgent finding in visible evidence |
+| 3 | UNKNOWN: required evidence missing or masked |
+| 64 | Invalid command or flags |
+| 69 | Could not connect |
 
-The first line of every report carries the verdict, and the exit code says the same thing:
+Read `$?` immediately after the command. WARN/FAIL can coexist with missing coverage; inspect both. Scope and permission gaps remain meaningful even when the exit code is 1 or 2.
 
-| Exit code | Verdict | Next step |
-|---|---|---|
-| `0` | OK | Nothing crossed a threshold in this sample |
-| `1` | WARN | Nothing is broken yet, but it will be if left alone: read each finding and run its `verify` command |
-| `2` | FAIL | Same, now: the application is already affected |
-| `3` | UNKNOWN | Something could not be collected or seen; check privileges and the `redacted` list |
-| `64` | Usage error | Check the command and flags |
-| `69` | Cannot connect | Check the connection first; nothing was looked at |
+## 5. Drill down {#next-check}
 
-A WARN or FAIL finding wins over UNKNOWN: if kbdiag found a problem in what it could see, it says so.
+Use `lock --tree` then `session <pid>` for blockers; `session waits` for wait distributions; `sql top` then `sql show --id=<int64>` for cumulative workload. `object table [name]`, `vacuum` and `freeze` inspect the selected database; switch with `-d` for another database.
 
-[Read a real result line by line](reading-results/)
-
-## 6. Follow the evidence {#next-check}
-
-| You see | Next command | Look for |
-|---|---|---|
-| A lock wait | `~/kbdiag session <blocker pid>` | What the blocker is doing and how long its transaction has been open |
-| Idle in transaction | `~/kbdiag session <pid>` | The locks it holds and whether it blocks anyone |
-| An old or prepared transaction | `~/kbdiag txn` | The oldest xid and who holds it, transaction age, the prepared transaction's gid and owner |
-| Many sessions waiting | `~/kbdiag waits` | Which wait event they share |
-| Connections used up | `~/kbdiag sessions` | The summary at the top: a pile-up by user, database, application or client |
-| An inactive slot | `~/kbdiag status` on the slot's downstream node | Whether it answers, whether `inst.upstream` is `streaming`, and whether `last_msg` keeps growing |
-
-Each finding already prints the right one of these as its `verify` line.
-
-## Done {#done}
-
-You have built and installed kbdiag, connected to the right instance, run `status` and `sessions`, and know what their exit codes mean.
-
-[Explore capabilities](../features/) · [Look up command options](../reference/)
+[Read results]({{< relref "/docs/get-started/reading-results" >}}) · [All 17 command cards]({{< relref "/docs/reference" >}})

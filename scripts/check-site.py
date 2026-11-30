@@ -1,27 +1,81 @@
 #!/usr/bin/env python3
-"""Validate a built bilingual site, offline. Run after a clean Hugo build."""
+"""Build and validate bilingual sources, canonical cards and local output links."""
 import argparse
 import json
+import posixpath
+import re
+import subprocess
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlsplit
 
-CORE = {
-    'docs/about/': (),
-    'docs/features/': (),
-    'docs/get-started/': (),
-    'docs/get-started/reading-results/': ('93bf65d', '1049818'),
-    'docs/scenarios/slow-sql/': ('93bf65d', '1049328'),
-    'docs/scenarios/lock-waits/': ('93bf65d', '1048819'),
-    'docs/reference/': (),
-    'docs/reference/sessions/': ('93bf65d', 'kbdiag_inj_conn'),
-    'docs/reference/session/': ('93bf65d', '1045715'),
-    'docs/reference/locks/': ('93bf65d', '1045715'),
-    'docs/reference/txn/': ('93bf65d', 'kbdiag_inj_2pc'),
-    'docs/reference/waits/': ('93bf65d', '1045724'),
-    'docs/reference/status/': ('93bf65d', 'inst.connections'),
-    'docs/reference/slots/': ('93bf65d', 'last_msg'),
+# PLAN's explicit list is 17 (2+4+1+4+2+4), despite its original "16" heading.
+COMMANDS = frozenset('status check session lock txn progress sql space object vacuum freeze wal checkpoint repl slots cluster server'.split())
+LEGACY = {
+    'session': ('sessions', 'waits'), 'lock': ('locks',), 'sql': ('top',),
+    'object': ('obj', 'table', 'top-objects', 'seq'), 'vacuum': ('maint',),
+    'wal': ('archive',), 'repl': ('ha',),
+    'server': ('inst', 'params', 'license'),
 }
+CORE = {route: () for route in (
+    '', 'docs/', 'docs/about/', 'docs/features/', 'docs/get-started/',
+    'docs/get-started/reading-results/', 'docs/scenarios/',
+    'docs/scenarios/slow-sql/', 'docs/scenarios/lock-waits/', 'docs/reference/',
+    *(f'docs/reference/{command}/' for command in sorted(COMMANDS)),
+)}
+
+
+def validate_sources(content):
+    """Require exact reference membership, translation parity and valid relrefs."""
+    errors = []
+    pages = {p.relative_to(content).as_posix(): p.read_text() for p in content.rglob('*.md')}
+    english = {p for p in pages if not re.search(r'\.[a-z]{2}(?:-[a-z]+)?\.md$', p)}
+    chinese = {p[:-6] + '.md' for p in pages if p.endswith('.zh.md')}
+    for path in sorted(english - chinese):
+        errors.append(f'Missing ZH translation: {path}')
+    for path in sorted(chinese - english):
+        errors.append(f'Missing EN translation: {path}')
+    for suffix in ('.md', '.zh.md'):
+        cards = {p.relative_to(content/'docs/reference').as_posix()[:-len(suffix)] for p in (content/'docs/reference').rglob('*.md')
+                 if p.name.endswith(suffix) and (suffix != '.md' or not p.name.endswith('.zh.md'))}
+        expected = COMMANDS | {'_index'}
+        if cards != expected:
+            errors.append(f'Canonical reference set {suffix}: missing={sorted(expected-cards)}, extra={sorted(cards-expected)}')
+        for command in sorted(COMMANDS):
+            path = f'docs/reference/{command}{suffix}'
+            text = pages.get(path, '')
+            # Ignore headings inside historical output fences.
+            body = re.sub(r'```[\s\S]*?```', '', text)
+            headings = re.findall(r'^## (\d+)\. .+$', body, re.M)
+            if headings != ['1', '2', '3', '4', '5']:
+                errors.append(f'{path}: expected five numbered field-card sections')
+            if not all(marker in text for marker in ('KES V8 primary', 'KES V8 standby', 'KES V9 primary', 'KES V9 standby')):
+                errors.append(f'{path}: missing node-specific V8/V9 validation matrix')
+            frontmatter = text.split('---', 2)[1] if text.startswith('---\n') else ''
+            for old in LEGACY.get(command, ()):
+                if f'/docs/reference/{old}/' not in frontmatter:
+                    errors.append(f'{path}: missing legacy alias {old}')
+
+    for path, text in pages.items():
+        is_zh = path.endswith('.zh.md')
+        for ref in re.findall(r'\{\{[<%]\s*relref\s+["\']([^"\']+)["\']\s*[>%]\}\}', text):
+            target = ref.split('#', 1)[0]
+            if not target:
+                continue
+            if target.startswith('/'):
+                route = target.lstrip('/')
+            else:
+                route = posixpath.normpath((Path(path).parent / target).as_posix())
+            route = route.rstrip('/')
+            # Hugo resolves extensionless page routes and section _index pages.
+            route = re.sub(r'(?:\.zh)?\.md$', '', route)
+            base_route = route.removesuffix('/_index')
+            variants = {route + '.md', base_route + '/_index.md'}
+            if is_zh:
+                variants = {v[:-3]+'.zh.md' for v in variants}
+            if not variants.intersection(pages):
+                errors.append(f'{path}: broken relref {ref}')
+    return errors, len(english), len(chinese)
 
 class Page(HTMLParser):
     def __init__(self, text):
@@ -98,6 +152,22 @@ def validate(root, base, required=None):
             for token in tokens:
                 if token not in text:
                     errors.append(f'{prefix}{route}: missing evidence marker {token!r}')
+        # Aliases must render to real destinations in both languages.
+        if required:
+            for command, aliases in LEGACY.items():
+                destination = f'{prefix}docs/reference/{command}/'
+                for alias in aliases:
+                    alias_path = root / prefix / 'docs/reference' / alias / 'index.html'
+                    if alias_path not in pages:
+                        errors.append(f'Missing legacy redirect: {prefix}{alias}')
+                    elif destination not in alias_path.read_text():
+                        errors.append(f'Wrong legacy redirect: {prefix}{alias} -> {destination}')
+            expected_routes = COMMANDS | {alias for aliases in LEGACY.values() for alias in aliases}
+            reference = root / prefix / 'docs/reference'
+            routes = {p.parent.relative_to(reference).as_posix()
+                      for p in reference.glob('*/index.html')}
+            for unexpected in sorted(routes - expected_routes):
+                errors.append(f'Unexpected reference output: {prefix}{unexpected}')
     if required and not indexes:
         errors.append('No search indexes referenced by rendered HTML')
     for index in indexes:
@@ -122,11 +192,26 @@ def validate(root, base, required=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', type=Path, default=Path('public'))
+    parser.add_argument('--content', type=Path, default=Path('content'))
     parser.add_argument('--base-url', default='https://kevin-wenyu.github.io/kbdiag-docs/')
+    parser.add_argument('--skip-build', action='store_true', help='Validate an already clean-built site (e.g. CI)')
     args = parser.parse_args()
-    errors, pages, checks = validate(args.root, args.base_url)
+    errors, en_count, zh_count = validate_sources(args.content)
+    if not args.skip_build:
+        try:
+            build = subprocess.run(['hugo', '--minify', '--cleanDestinationDir', '--panicOnWarning',
+                                    '--destination', str(args.root), '--baseURL', args.base_url], check=False)
+        except OSError as exc:
+            print(f'Hugo build failed: {exc}')
+            return 1
+        if build.returncode:
+            print(f'Hugo build failed: exit {build.returncode}')
+            return 1
+    output_errors, pages, checks = validate(args.root, args.base_url)
+    errors.extend(output_errors)
     for error in errors:
         print(error)
+    print(f'EN {en_count} / ZH {zh_count} source pages; {len(COMMANDS)} canonical cards per language')
     print(f'{pages} HTML pages; {checks} link checks; {len(errors)} failures')
     return bool(errors)
 

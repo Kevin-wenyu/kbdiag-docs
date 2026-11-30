@@ -1,11 +1,12 @@
 ---
-title: "按场景排查"
-description: "从症状走到证据，再确认结果。"
+title: "排查场景"
+description: "沿锁链深钻，区分实时 SQL 与累计负载。"
 weight: 40
 ---
 
-照场景走之前，先确认连的是目标实例。示例来自测试集群上的故障注入脚本，不需要在生产环境复现。
+先运行 `kbdiag status` 和 `kbdiag check`，核对目标、覆盖与节点角色，再沿一条证据链排查。
 
-- [长时间运行的 SQL](slow-sql/)：找到跑了一阵的语句，看它在等什么。
-- [锁等待](lock-waits/)：找到谁在等，顺着 verify 行找到挡路者，再确认等待消失。
-- [读懂一个真实结果]({{< relref "/docs/get-started/reading-results" >}})：逐行解读一个 WARN 的文本和 JSON 输出。
+- [锁等待：lock --tree → session <pid> → txn]({{< relref "/docs/scenarios/lock-waits" >}})
+- [慢 SQL：session waits → sql top → sql show --id=<int64>]({{< relref "/docs/scenarios/slow-sql" >}})
+
+存储与视界问题继续查 `space`、`wal archive`、`slots`、`vacuum`、`freeze`、`object table [name]`；场景流程不授权自动修复。

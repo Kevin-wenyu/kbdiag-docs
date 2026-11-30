@@ -1,12 +1,11 @@
 ---
 title: "lock：阻塞树与 DDL 队列"
 description: "查看锁等待、阻塞树和 DDL 队列前置者。"
-weight: 30
+weight: 40
+aliases: ["/docs/reference/locks/"]
 ---
 
-> **实测基线（2026-11-29）**：V8/V9 已完成 S1–S6、S8、S9 真实注入与受控压力；S7 权限/兼容矩阵见同日独立只读验证。第 4 节按节点标明范围，主库注入不算作备库注入。摘录保留真实 PID/计数，敏感值已脱敏；时间点数据不是固定阈值。
-
----
+> 历史证据保留原始命令名、operation ID、PID 和计数；其中旧入口不是当前推荐用法。当前规范用法见第 2 节；JSON operation ID 保持兼容。没有重跑的分支不会因页面改名升级为通过。
 
 ## 1. 什么时候敲它（场景与边界）
 
@@ -14,28 +13,23 @@ weight: 30
 
 本命令提供诊断证据，不会终止会话、杀锁或自动执行 DDL。单会话详情见 `kbdiag session <pid>`，prepared transaction 见 `kbdiag txn`。
 
----
-
 ## 2. 高频用法（直接复制）
 
 ```bash
 kbdiag lock
 kbdiag lock --tree
 kbdiag lock 12345
+kbdiag lock --table app.orders
 kbdiag lock --tree --limit 100
 ```
 
 使用全局连接参数连接目标实例。`--tree` 展示阻塞层级；有限 `--limit` 控制显示量，不应将截断结果误认为全量阻塞关系。
-
----
 
 ## 3. 背后执行的 SQL 与生产影响
 
 命令只读锁和活动会话视图，使用单条诊断连接，不扫描业务表，也不请求锁管理操作。排队分析需要区分直接持锁者、等待者以及更早的队列请求；不同锁模式的兼容关系决定实际阻塞链。
 
 权限或采集能力不足时，报告会标记遮蔽/缺失证据。`--debug` 可检查 SQL 模板、采集状态与耗时；不会对数据库做自动修复。
-
----
 
 ## 4. 输出怎么看与双版本验证矩阵
 
@@ -104,7 +98,24 @@ kbdiag lock --tree --limit 100
 
 V8 原始输出包含真实 DDL 队列，但仍为旧 BLOCKERS 排版：不带 PID 的参数路由缺陷随后在 8ffcefb 修复。V9 示例为修复后实测树形。合并后二进制也已在 V8 验证空 BLOCKING TREE。PID/表过滤只限定显示链，全局 findings 与 JSON 保留完整证据。
 
----
+### 历史补充：早期手册样本
+
+2026-09-26 V8 实验室原始摘录；旧 locks 标签保持原样，不代表当前布局。
+
+```text
+locks  WARN  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-26T19:41:41+08:00)
+
+[WARN] lock.waiting  session 803890 has waited 14s for AccessShareLock on public.kbdiag_inj_lock, blocked by 803881
+  verify: kbdiag session 803881  # what the blocking session is doing
+
+blockers: 1
+  pid     blocks  holds
+  803881  1       public.kbdiag_inj_lock AccessExclusiveLock
+
+waiting: 1
+  pid     object                  wants            waited  blocked by
+  803890  public.kbdiag_inj_lock  AccessShareLock  14s     803881
+```
 
 ## 5. 看到异常下一步做什么
 

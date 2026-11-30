@@ -1,12 +1,62 @@
 ---
-title: "freeze：事务号回卷距离"
-description: "各库离事务号回卷还有多远，以及当前库最老的表。"
-weight: 90
+title: "freeze：诊断实战卡"
+description: "同时展示全实例库龄和当前库/schema 的表龄，表级覆盖不能外推到所有数据库。"
+weight: 110
 ---
+
+> 历史证据保留原始命令名、operation ID、PID 和计数；其中旧入口不是当前推荐用法。当前规范用法见第 2 节；JSON operation ID 保持兼容。没有重跑的分支不会因页面改名升级为通过。
+
+## 1. 什么时候敲它（场景与边界）
+
+同时展示全实例库龄和当前库/schema 的表龄，表级覆盖不能外推到所有数据库。
+
+## 2. 高频用法（直接复制）
+
+```bash
+kbdiag freeze
+kbdiag freeze --schema app
+kbdiag -d otherdb freeze
+```
+
+## 3. 背后执行的 SQL 与生产影响
+
+读取系统目录、xid 能力与冻结阈值，schema 过滤只影响表。按探测的 4/8 字节 xid 选择逻辑，不能将 V8 的 32 位 stop limit 套到 V9 的 64 位 xid；不执行 FREEZE。
+
+## 4. 输出怎么看与双版本验证矩阵
+
+vacuum 触发线基于 threshold、scale factor 和估算行数，表选项可覆盖默认值；过线且 autovacuum 开启只是 due，不代表它已失效。freeze 将数据库 age 与服务器停止/冻结阈值对照；遇到高龄还需查旧事务、prepared 事务和复制槽 xmin。
+
+| 节点 | 验证状态 | 精确 build / 实测范围 |
+|---|---|---|
+| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; S4 限定 schema 的 freeze OK/0；schema 仅影响表；保留 xid 宽度验证，未注入高位 xid/真实回卷。 V8: 4-byte xid. |
+| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; 保留此前 freeze smoke，未模拟回卷或改动高位 xid 计数器。 |
+| KES V9 primary | `passed` | `KingbaseES V009R002C016`; S4 限定 schema 的 freeze OK/0；schema 仅影响表；保留 xid 宽度验证，未注入高位 xid/真实回卷。 V9: 8-byte xid; 32-bit PG12 stop limit not applicable. |
+| KES V9 standby | `passed` | `KingbaseES V009R002C016`; 保留此前 freeze smoke，未模拟回卷或改动高位 xid 计数器。 |
+
+
+### 4.1 实采证据
+
+以下为 2026-11-29 实验室原始脱敏摘录，代码基线 `ca116f2`（含 `a5ecce8` 与 `8ffcefb`）。只列本域的采集，不把其他命令或主库注入算作当前节点通过；未提供的分支保留 not_run / L1/L2_only。
+
+**V9 实采摘录** — `v9/s4-freeze.txt`，代码 `8ffcefb`。
+
+```text
+[OVERVIEW]
+  OK | freeze
+  KingbaseES V009R002C016 | primary | system@local endpoint=/tmp/.s.KINGBASE.54321 | 2026-11-29T15:32:05Z | db=test
+[FINDINGS]
+  No WARN/FAIL findings in collected evidence; check probe coverage below.
+[LIMITS]
+  autovacuum_freeze_max_age            10000000000
+  autovacuum_multixact_freeze_max_age  20000000000
+  xid stop limit                       64-bit xid (32-bit PG12 stop limit not applicable)
+```
+
+### 历史补充：freeze
 
 采集于 2026-10-07（UTC+08），本地 KingbaseES V008R006C009B0014 主节点和备节点，数据库 `test`。工具是 Go 版源码提交 `96c874f` 编译的 `~/kbdiag`（linux/amd64 静态二进制）。这是测试环境实测，不代表生产环境验收。两个节点都是正常状态，没有注入故障，所以例子全是 OK。WARN 和 FAIL 在实验环境里没有造出来（见最后一节）。数值只属于本次采样。
 
-## 用法
+### 用法
 
 ```text
 kbdiag freeze [--limit N] [--json]
@@ -17,9 +67,9 @@ kbdiag freeze [--limit N] [--json]
 | `--limit N` | 最多显示 N 张表；默认 20，`0` 表示全部 |
 | `--json` | 输出 JSON |
 
-连接参数和 [`sessions`]({{< relref "/docs/reference/sessions" >}}) 相同。`--limit` 只裁表的列表，判定始终覆盖所有库和所有表。
+连接参数和 [`session`]({{< relref "/docs/reference/session" >}}) 相同。`--limit` 只裁表的列表，判定始终覆盖所有库和所有表。
 
-## 主库，正常
+### 主库，正常
 
 ```bash
 ~/kbdiag freeze
@@ -104,16 +154,16 @@ Global Flags:
 EXIT_CODE=0
 ```
 
-## WARN 和 FAIL：实验环境没有造出来
+### WARN 和 FAIL：实验环境没有造出来
 
-两种 finding 都没有造出来，因为要把事务计数推到几亿个 xid。下面按源码写，不是实采；id 都是 `freeze.database_age`（`kbdiag table` 里是 `freeze.table_age`）：
+两种 finding 都没有造出来，因为要把事务计数推到几亿个 xid。下面按源码写，不是实采；id 都是 `freeze.database_age`（`kbdiag object table` 里是 `freeze.table_age`）：
 
 - WARN：某个库的 xid 年龄达到 `autovacuum_freeze_max_age`，或 multixact 年龄达到 `autovacuum_multixact_freeze_max_age`。防回卷的 autovacuum 该跑了，或者跑不完。
 - FAIL：xid 年龄离回卷点不到 100 万（multixact 不到 100）。服务器拒绝分配新的事务号，写操作失败。
 - 下一步指向 `kbdiag txn`、`kbdiag slots`（谁压着视界）、别的库用 `kbdiag -d <库名> freeze`，以及在主库上跑的 `VACUUM (FREEZE)`。
 - 读不到参数时，FAIL 仍然能判（停止线是常数）；年龄在停止线以下就是 UNKNOWN。
 
-## 退出码
+### 退出码
 
 | 退出码 | 含义 |
 |---|---|
@@ -125,3 +175,7 @@ EXIT_CODE=0
 | 69 | 连不上数据库 |
 
 [返回使用手册]({{< relref "/docs/reference" >}})
+
+## 5. 看到异常下一步做什么
+
+检查 kbdiag txn 和 kbdiag slots；其他库用 -d <database> 重连，在主库评估维护。

@@ -1,20 +1,16 @@
 ---
 title: "txn: transactions and xmin horizon"
 description: "Find long transactions, prepared transactions and clues to the oldest xmin holder."
-weight: 200
+weight: 50
 ---
 
-> **Live evidence (2026-11-29)**: V8/V9 real S1–S6, S8 and S9 fault injection and controlled stress completed; S7 permissions/compatibility were separately verified read-only. Section 4 is node-specific: primary injections are not credited to standbys. Excerpts preserve actual PIDs/counters, with sensitive values sanitized; snapshot values are not fixed thresholds.
-
----
+> Historical evidence retains original command names, operation IDs, PIDs and counters. Old routes inside captures are not current recipes; use section 2. JSON operation IDs remain compatible. Renaming a page does not upgrade untested branches to passed.
 
 ## 1. When to run (scope & boundaries)
 
 Run `kbdiag txn` when vacuum cannot advance, table freeze age rises or long transactions are reported. It summarizes active transactions and prepared 2PC and helps identify the oldest xid/xmin horizon holder. Long and prepared transactions raise WARN at their configured thresholds; the command does not commit or roll back.
 
 A standby cannot see prepared transactions on the primary, so that portion is `not_applicable` and should be checked on the primary. Verify horizon clues against replication slots and sessions; age alone does not establish a cause.
-
----
 
 ## 2. Common recipes
 
@@ -26,15 +22,11 @@ kbdiag txn --json
 
 `--xact-warn` and `--prepared-warn` set warning ages for active and prepared transactions. `--limit` caps displayed rows; it does not narrow horizon judgment.
 
----
-
 ## 3. SQL executed & production impact
 
 Reads activity, prepared-transaction and related horizon information. It does not scan application tables or modify transactions. Privilege-masked session fields remain redacted/UNKNOWN and must not be read as proof that no holder exists.
 
 Prepared transactions on the primary are explicitly `not_applicable` from a standby. Transaction age follows server capabilities; V9 may use 64-bit xid, so do not truncate it or infer age using V8's 32-bit range. No rollback, commit-prepared or other remediation is run.
-
----
 
 ## 4. Reading the output & dual-version validation matrix
 
@@ -132,8 +124,6 @@ txn  WARN  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321, 2026-11-29T1
 ```
 
 The lab used 2c4g VMs and four paced clients for 28 seconds. No disk filling, connection saturation, large lock storm, long soak, live wraparound or expiry fault was attempted. These paths remain not_run or L1/L2_only; system-account injection does not replace the separate S7 permission matrix.
-
----
 
 ## 5. What to do next
 

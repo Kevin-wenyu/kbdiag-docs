@@ -1,5 +1,17 @@
 ---
 title: "kbdiag · KingbaseES diagnostics"
-description: "Command-line diagnostics for KingbaseES: a verdict, the evidence and the next step."
+description: "KES V8R6 + V9, 17 canonical commands and offline health reports."
 weight: 0
 ---
+
+One static binary adapts to **KES V8R6 + V9**. Start with `status`, run the bounded nine-domain `check`, then follow the evidence through 17 canonical top-level commands.
+
+```bash
+kbdiag status
+kbdiag check --html ./patrol.html
+kbdiag lock --tree
+```
+
+Reports keep verdict, scope and missing evidence together. The HTML report is static, offline and private by default. Suggested fixes are never executed.
+
+[Start your first check]({{< relref "/docs/get-started" >}}) · [Browse all 17 commands]({{< relref "/docs/reference" >}})

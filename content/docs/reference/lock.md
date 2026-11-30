@@ -1,12 +1,11 @@
 ---
 title: "lock: blocker trees and DDL queues"
 description: "Inspect lock waits, blocker trees and predecessors in DDL queues."
-weight: 30
+weight: 40
+aliases: ["/docs/reference/locks/"]
 ---
 
-> **Live evidence (2026-11-29)**: V8/V9 real S1–S6, S8 and S9 fault injection and controlled stress completed; S7 permissions/compatibility were separately verified read-only. Section 4 is node-specific: primary injections are not credited to standbys. Excerpts preserve actual PIDs/counters, with sensitive values sanitized; snapshot values are not fixed thresholds.
-
----
+> Historical evidence retains original command names, operation IDs, PIDs and counters. Old routes inside captures are not current recipes; use section 2. JSON operation IDs remain compatible. Renaming a page does not upgrade untested branches to passed.
 
 ## 1. When to run (scope & boundaries)
 
@@ -14,28 +13,23 @@ When requests queue, DDL waits, or a session reports a `Lock` wait, use `kbdiag 
 
 This command gathers evidence; it does not terminate sessions, kill locks or execute DDL automatically. Use `kbdiag session <pid>` for session details and `kbdiag txn` for prepared transactions.
 
----
-
 ## 2. Common recipes
 
 ```bash
 kbdiag lock
 kbdiag lock --tree
 kbdiag lock 12345
+kbdiag lock --table app.orders
 kbdiag lock --tree --limit 100
 ```
 
 Use global connection flags to reach the target instance. `--tree` displays blocker depth; a finite `--limit` controls output size, and truncated output must not be treated as the full blocking picture.
-
----
 
 ## 3. SQL executed & production impact
 
 The command reads lock and activity views using one diagnostic connection. It does not scan application tables or request lock-management operations. Queue analysis distinguishes direct holders, waiters and earlier queued requests; lock-mode compatibility determines the actual chain.
 
 When privileges or collection capabilities are missing, the report marks evidence as redacted or missing. `--debug` exposes SQL templates, collection status and timings; no automatic remediation runs.
-
----
 
 ## 4. Reading the output & dual-version validation matrix
 
@@ -104,7 +98,24 @@ Sources are clean captures under local `/tmp/kbdiag-live-examples/v8/` and `v9/`
 
 The original V8 capture contains the real DDL queue but uses the older flat BLOCKERS layout: the no-PID flag-routing defect was subsequently fixed in 8ffcefb. The V9 capture shows the reverified nested tree. The merged binary also renders an empty BLOCKING TREE on V8. PID/table filters narrow the displayed chain; global findings and JSON retain the full evidence.
 
----
+### Historical supplement: early manual sample
+
+Original September 26 V8 lab excerpt; the legacy locks label is preserved and does not represent the current layout.
+
+```text
+locks  WARN  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-26T19:41:41+08:00)
+
+[WARN] lock.waiting  session 803890 has waited 14s for AccessShareLock on public.kbdiag_inj_lock, blocked by 803881
+  verify: kbdiag session 803881  # what the blocking session is doing
+
+blockers: 1
+  pid     blocks  holds
+  803881  1       public.kbdiag_inj_lock AccessExclusiveLock
+
+waiting: 1
+  pid     object                  wants            waited  blocked by
+  803890  public.kbdiag_inj_lock  AccessShareLock  14s     803881
+```
 
 ## 5. What to do next
 

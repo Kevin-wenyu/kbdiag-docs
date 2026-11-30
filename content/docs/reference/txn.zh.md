@@ -1,20 +1,16 @@
 ---
 title: "txn：事务与 xmin 视界"
 description: "找出长事务、prepared 事务及持有最老 xmin 的线索。"
-weight: 200
+weight: 50
 ---
 
-> **实测基线（2026-11-29）**：V8/V9 已完成 S1–S6、S8、S9 真实注入与受控压力；S7 权限/兼容矩阵见同日独立只读验证。第 4 节按节点标明范围，主库注入不算作备库注入。摘录保留真实 PID/计数，敏感值已脱敏；时间点数据不是固定阈值。
-
----
+> 历史证据保留原始命令名、operation ID、PID 和计数；其中旧入口不是当前推荐用法。当前规范用法见第 2 节；JSON operation ID 保持兼容。没有重跑的分支不会因页面改名升级为通过。
 
 ## 1. 什么时候敲它（场景与边界）
 
 当 vacuum 无法推进、表 freeze age 升高或有长事务告警时运行 `kbdiag txn`。它汇总当前活动事务和 prepared 2PC，并帮助识别最老 xid/xmin 视界持有者；长事务和 prepared 事务按阈值报 WARN，不自动回滚或提交。
 
 备库看不到主库的 prepared 事务，该部分是 `not_applicable`，应到主库查询。视界线索需结合复制槽与会话核实，不能仅凭最老年龄断定根因。
-
----
 
 ## 2. 高频用法（直接复制）
 
@@ -26,15 +22,11 @@ kbdiag txn --json
 
 `--xact-warn` 和 `--prepared-warn` 分别设置长事务及 prepared 事务告警秒数；`--limit` 限制显示行数，不会改变视界判断范围。
 
----
-
 ## 3. 背后执行的 SQL 与生产影响
 
 只读活动会话、prepared transaction 及相关视界信息；不扫描业务表、不修改事务。受权限遮蔽的会话字段保持 redacted/UNKNOWN，不能当作没有持有者。
 
 在备库，主库 prepared 事务明确为 `not_applicable`。事务号年龄遵循服务端版本能力；V9 可使用 64 位 xid，不能按 V8 32 位范围截断或推断。命令不执行 rollback、commit-prepared 或其他修复。
-
----
 
 ## 4. 输出怎么看与双版本验证矩阵
 
@@ -132,8 +124,6 @@ txn  WARN  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321, 2026-11-29T1
 ```
 
 实验室为 2c4g VM，压力为 4 个限速客户端、28 秒；未写满磁盘、耗尽连接、制造大规模锁风暴、长时 soak、真实回卷或授权过期。这些分支仍为 not_run 或 L1/L2_only；system 账号注入不能替代独立的 S7 权限矩阵。
-
----
 
 ## 5. 看到异常下一步做什么
 

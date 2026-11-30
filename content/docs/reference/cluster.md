@@ -1,20 +1,71 @@
 ---
-title: "cluster: repmgr's view"
-description: "repmgr's view of the cluster (nodes, roles, upstreams, latest events), checked against this node."
-weight: 140
+title: "cluster: diagnostic field card"
+description: "External repmgr topology in esrep by default; kernel replication remains a separate repl command."
+weight: 160
 ---
+
+> Historical evidence retains original command names, operation IDs, PIDs and counters. Old routes inside captures are not current recipes; use section 2. JSON operation IDs remain compatible. Renaming a page does not upgrade untested branches to passed.
+
+## 1. When to run (scope & boundaries)
+
+External repmgr topology in esrep by default; kernel replication remains a separate repl command.
+
+## 2. Common recipes
+
+```bash
+kbdiag cluster
+kbdiag -d esrep cluster
+kbdiag cluster --json
+```
+
+## 3. SQL executed & production impact
+
+Reads repmgr metadata and local identity. Verify the actual database in output; an explicit -d selects the metadata database. Metadata alone does not prove peer reachability or successful failover. No repair or promotion occurs.
+
+## 4. Reading the output & dual-version validation matrix
+
+Confirm the database shown in output first, then review local role, upstream/downstream states, synchronous candidate count, LSN gaps and slots. Lag is descriptive, without a universal failure threshold. `not_applicable` means a probe does not apply to this role, not that collection failed.
+
+| Node | Validation | Exact build / tested scope |
+|---|---|---|
+| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; S5 single-active-primary / recovery-role fallback OK/0 without repmgrd identity; esrep metadata checked. |
+| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; Prior cluster topology smoke retained; no standby topology fault, failover or network partition injection. |
+| KES V9 primary | `passed` | `KingbaseES V009R002C016`; S5 single-active-primary / recovery-role fallback OK/0 without repmgrd identity; esrep metadata checked. |
+| KES V9 standby | `passed` | `KingbaseES V009R002C016`; Prior cluster topology smoke retained; no standby topology fault, failover or network partition injection. |
+
+
+### 4.1 Real captures
+
+These are sanitized November 29 lab captures from baseline `ca116f2` (including `a5ecce8` and `8ffcefb`). Only this domain's captures are listed; another command or a primary injection is not credited to this node. Uncaptured branches remain not_run / L1/L2_only.
+
+**V8 live excerpt** — `v8/s5-cluster.txt`, code `a5ecce8`.
+
+```text
+[IDENTIFICATION]
+  local identification: recovery role=primary matched the single active primary in repmgr.nodes (fallback; no repmgrd
+    ID/primary_slot_name match)
+[NODES]
+  2  (repmgr metadata in database esrep)
+  id  name   type     upstream  active  priority  location  slot
+  1   node1  primary  -         yes     100       default   repmgr_slot_1
+  2   node2  standby  node1     yes     100       default   repmgr_slot_2
+  this node is node1: repmgr says primary, the database is a primary
+  attached here: node2
+```
+
+### Historical supplement: cluster
 
 Captured on 2026-10-07 (UTC+08) on a local KingbaseES V008R006C009B0014 primary and standby, database `test`, using `~/kbdiag` built from Go source commit `d9121e7` (static linux/amd64 binary). This is lab evidence, not production validation. The cluster is managed by repmgr, with its metadata in database `esrep`. The WARN example was created by the fault-injection script that pauses the standby's WAL receiver (SIGSTOP) until the standby is no longer attached to the primary, the same one used on the [`slots`]({{< relref "/docs/reference/slots" >}}) page. Values belong to this capture only.
 
-## Usage
+### Usage
 
 ```text
 kbdiag cluster [--json]
 ```
 
-No options of its own. Connection options are the same as for [`sessions`]({{< relref "/docs/reference/sessions" >}}), with one difference: without `-d`, `cluster` connects to database `esrep`, where repmgr keeps its metadata. kbdiag holds only one connection, so it does not open a second one for it. If there is no `esrep` database it falls back to the default database (not exit code 69, which only means the instance cannot be reached). It does not run the repmgr binaries, so the per-node `Status` column of `repmgr cluster show` (which connects to each node) is not available.
+No options of its own. Connection options are the same as for [`session`]({{< relref "/docs/reference/session" >}}), with one difference: without `-d`, `cluster` connects to database `esrep`, where repmgr keeps its metadata. kbdiag holds only one connection, so it does not open a second one for it. If there is no `esrep` database it falls back to the default database (not exit code 69, which only means the instance cannot be reached). It does not run the repmgr binaries, so the per-node `Status` column of `repmgr cluster show` (which connects to each node) is not available.
 
-## Primary
+### Primary
 
 ```bash
 ~/kbdiag cluster
@@ -67,7 +118,7 @@ EXIT_CODE=0
 - The conninfo is not collected: it may contain a password.
 - `synchronous` (primary only) puts what repmgr is configured to keep next to what the primary has now. The first line is `synchronous` from this node's repmgr.conf; kbdiag finds the file as `$sys_bindir/../etc/repmgr.conf` (the path repmgrd and kbha are started with, `sys_bindir` coming from repmgr's own table) and uses it only if its `node_id` and `data_directory` are this instance's. The second line is `synchronous_standby_names` now. kbdiag reads the file only when it runs on the database host (local socket, or loopback with the files there). Run remotely, or with the file unreadable, the section says why and the verdict on a primary is UNKNOWN, even if repmgr is set to `async`: kbdiag cannot tell what it is set to.
 
-## Standby
+### Standby
 
 ```bash
 ~/kbdiag cluster
@@ -110,7 +161,7 @@ EXIT_CODE=0
 
 The standby's repmgr metadata is replicated from the primary, so the node table and the events are the same. Only the comparison line is its own. `cluster.detached` is judged on the primary only.
 
-## An explicit `-d`
+### An explicit `-d`
 
 ```bash
 ~/kbdiag -d test cluster
@@ -128,7 +179,7 @@ EXIT_CODE=3
 
 When you give `-d` yourself, kbdiag trusts it. Database `test` has no repmgr schema, so both probes are `skipped`, which makes the verdict UNKNOWN (without `-d` the same absence would be `not_applicable`: not a repmgr cluster, or the metadata is somewhere else). The text says where repmgr keeps its data by default.
 
-## A standby that is not attached
+### A standby that is not attached
 
 ```bash
 ~/kbdiag cluster
@@ -188,7 +239,7 @@ EXIT_CODE=1
 - Ten seconds after the standby was let go again, the same command was OK and the list was back to `ANY 1( node2)`.
 - The same finding with every standby attached means repmgrd has not switched back. It does within seconds of the standby returning, so a run in that moment can show it; if a second run still does, check that repmgrd is running on this node (the second `verify` line). That case is unit-tested only: producing it in the lab means stopping repmgrd.
 
-## WARN findings not produced in the lab
+### WARN findings not produced in the lab
 
 Taken from the source, not captured. All are WARN, because repmgr acts on its metadata and a mismatch is a risk, but the business is not affected yet; whether it is a real split brain shows only on each node.
 
@@ -196,7 +247,7 @@ Taken from the source, not captured. All are WARN, because repmgr acts on its me
 - `cluster.inactive`: repmgr marks a node inactive, counted as failed or removed, so the cluster has one node less to fail over to.
 - `cluster.role_mismatch`: repmgr says this node is a primary (or standby), but the database is the other.
 
-## Exit codes
+### Exit codes
 
 | Code | Meaning |
 |---|---|
@@ -207,3 +258,7 @@ Taken from the source, not captured. All are WARN, because repmgr acts on its me
 | 69 | Cannot connect |
 
 [Back to the manual]({{< relref "/docs/reference" >}})
+
+## 5. What to do next
+
+Compare kbdiag repl on each node, then verify repmgrd and intended roles before intervention.

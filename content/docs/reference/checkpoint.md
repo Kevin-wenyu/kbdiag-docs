@@ -1,20 +1,46 @@
 ---
-title: "checkpoint: checkpoint activity"
-description: "The last checkpoint, timed vs requested checkpoints, who writes dirty buffers, and the settings."
-weight: 190
+title: "checkpoint: diagnostic field card"
+description: "Instance checkpoint and writer counters; standby restartpoint attempts have different semantics."
+weight: 130
 ---
+
+> Historical evidence retains original command names, operation IDs, PIDs and counters. Old routes inside captures are not current recipes; use section 2. JSON operation IDs remain compatible. Renaming a page does not upgrade untested branches to passed.
+
+## 1. When to run (scope & boundaries)
+
+Instance checkpoint and writer counters; standby restartpoint attempts have different semantics.
+
+## 2. Common recipes
+
+```bash
+kbdiag checkpoint
+kbdiag checkpoint --json
+```
+
+## 3. SQL executed & production impact
+
+Reads checkpoint/bgwriter statistics, control information and settings. Does not issue CHECKPOINT. Cumulative counts cannot establish checkpoint frequency or an I/O cause.
+
+## 4. Reading the output & dual-version validation matrix
+
+| Node | Validation | Scope |
+|---|---|---|
+| KES V8 primary | `passed` | Dated historical capture below; scope limited to the excerpt |
+| KES V8 standby | `passed` | Historical smoke retained, not new fault injection |
+| KES V9 primary | `not_run` | No V9 command-specific capture included in this card; V8 is not extrapolated |
+| KES V9 standby | `not_run` | No V9 command-specific capture included in this card |
 
 Captured on 2026-10-07 (UTC+08) on a local KingbaseES V008R006C009B0014 primary and standby, database `test`, using `~/kbdiag` built from Go source commit `96c874f` (static linux/amd64 binary). This is lab evidence, not production validation. Nothing was injected. Values belong to this capture only.
 
-## Usage
+### Usage
 
 ```text
 kbdiag checkpoint [--json]
 ```
 
-No options of its own. Connection options are the same as for [`sessions`]({{< relref "/docs/reference/sessions" >}}).
+No options of its own. Connection options are the same as for [`session`]({{< relref "/docs/reference/session" >}}).
 
-## Primary
+### Primary
 
 ```bash
 ~/kbdiag checkpoint
@@ -52,7 +78,7 @@ EXIT_CODE=0
 - `settings` is the relevant parameters.
 - Display only, so any probe that is not collected makes the verdict UNKNOWN; OK means "all collected", not "good numbers".
 
-## Standby
+### Standby
 
 ```bash
 ~/kbdiag checkpoint
@@ -86,7 +112,7 @@ EXIT_CODE=0
 - On a standby these are not restartpoint counts. In PG12 the checkpointer adds one for every attempt, and with no new checkpoint record it tries every 15 seconds (over four days that was 15917 attempts on this lab's node2), so the text says `restartpoint attempts` and gives no ratio.
 - The header says the checkpoint record the last restartpoint started from was written by the primary: the time is the primary's.
 
-## Exit codes
+### Exit codes
 
 | Code | Meaning |
 |---|---|
@@ -96,3 +122,7 @@ EXIT_CODE=0
 | 69 | Cannot connect |
 
 [Back to the manual]({{< relref "/docs/reference" >}})
+
+## 5. What to do next
+
+Compare reset window and workload, inspect kbdiag wal and kbdiag server params before considering a change.

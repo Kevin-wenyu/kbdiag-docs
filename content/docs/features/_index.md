@@ -1,95 +1,60 @@
 ---
 title: "Capabilities"
-description: "Choose a command by the question you need answered: instance, sessions, locks, transactions, waits, replication slots."
+description: "Choose among 17 canonical commands by question and scope."
 weight: 20
 ---
 
-Start with the question you need to answer. Examples assume the binary is at `~/kbdiag`; see the [user manual](../reference/) for every flag and output field.
+Start with the question and scope. `check` is a bounded nine-domain patrol, not a full table-by-table audit.
 
-## Instance {#instance}
+## Entry points {#group-0}
 
-**What is this instance, and do its basics hold?**
+| Command | Question / drill-down |
+|---|---|
+| [`status`]({{< relref "/docs/reference/status" >}}) | First look: identity, role, connections and coverage |
+| [`check`]({{< relref "/docs/reference/check" >}}) | Bounded nine-domain patrol; check --html patrol.html |
 
-```bash
-~/kbdiag status
-```
+## Runtime & concurrency {#group-1}
 
-Version, role (primary / standby), uptime, connections, which standbys it sends WAL to or where a standby receives WAL from, database sizes, and the disk holding the data directory. FAIL when every connection ordinary users may open is taken (`max_connections` less `superuser_reserved_connections`); WARN when a standby is not receiving WAL.
+| Command | Question / drill-down |
+|---|---|
+| [`session`]({{< relref "/docs/reference/session" >}}) | session <pid>; session waits |
+| [`lock`]({{< relref "/docs/reference/lock" >}}) | lock <pid>; lock --tree; lock --table <table> |
+| [`txn`]({{< relref "/docs/reference/txn" >}}) | Transaction horizons; txn --xid=<id>; txn --gid=<gid> |
+| [`progress`]({{< relref "/docs/reference/progress" >}}) | Running VACUUM, CREATE INDEX, CLUSTER and CHECKPOINT phases |
 
-→ [status]({{< relref "/docs/reference/status" >}})
+## Workload {#group-2}
 
-## Sessions {#sessions}
+| Command | Question / drill-down |
+|---|---|
+| [`sql`]({{< relref "/docs/reference/sql" >}}) | sql top; sql show --id=<int64>; cumulative statistics |
 
-**Who holds the connections, which sessions are doing something, and what is one session doing?**
+## Storage & objects {#group-3}
 
-```bash
-~/kbdiag sessions
-~/kbdiag session <pid>
-```
+| Command | Question / drill-down |
+|---|---|
+| [`space`]({{< relref "/docs/reference/space" >}}) | Local filesystems, WAL, databases and tablespaces |
+| [`object`]({{< relref "/docs/reference/object" >}}) | object summary; object table/index/seq [name] |
+| [`vacuum`]({{< relref "/docs/reference/vacuum" >}}) | Current-database dead tuples and autovacuum; --schema |
+| [`freeze`]({{< relref "/docs/reference/freeze" >}}) | Instance database ages and current-database table ages |
 
-`sessions` counts the connections by user, database, application and client, then lists the client sessions that are not idle, longest transaction first. It warns about sessions idle in transaction for more than 300 seconds. `session <pid>` shows one session in full: who it is, its whole SQL, the lock it waits for and who blocks it, whom it blocks and what it holds.
+## Persistence & writes {#group-4}
 
-→ [sessions]({{< relref "/docs/reference/sessions" >}}) · [session]({{< relref "/docs/reference/session" >}})
+| Command | Question / drill-down |
+|---|---|
+| [`wal`]({{< relref "/docs/reference/wal" >}}) | WAL position, volume and retention; wal archive |
+| [`checkpoint`]({{< relref "/docs/reference/checkpoint" >}}) | Checkpoint, bgwriter and backend write counters |
 
-## Locks {#locks}
+## Replication & server {#group-5}
 
-**Who is waiting for a lock, and which session blocks them?**
+| Command | Question / drill-down |
+|---|---|
+| [`repl`]({{< relref "/docs/reference/repl" >}}) | Local kernel streaming replication, sync state and gaps |
+| [`slots`]({{< relref "/docs/reference/slots" >}}) | Slots and consumers; slots <name> |
+| [`cluster`]({{< relref "/docs/reference/cluster" >}}) | External repmgr topology; defaults to esrep |
+| [`server`]({{< relref "/docs/reference/server" >}}) | Server summary; server params; server license |
 
-```bash
-~/kbdiag locks
-```
+## Scope and interpretation
 
-The blockers come first, the one blocking the most sessions at the top, then every waiting session, longest wait first. Each wait over 10 seconds is a WARN naming its direct blocker, and the `verify` line points to the blocker's `session`. When a chain is several sessions long, follow it one hop at a time.
+`session`, `lock`, `txn`, `progress`, `repl`, `slots` and `server` describe the connected instance. Lock object names are resolved only for the connected database or shared objects. `object` and `vacuum` describe the current database. `freeze` combines instance database ages with current-database tables. `space` includes local-only filesystem facts. `cluster` uses the repmgr metadata database, normally esrep.
 
-→ [locks]({{< relref "/docs/reference/locks" >}}) · [Scenario: lock waits]({{< relref "/docs/scenarios/lock-waits" >}})
-
-## Transactions {#txn}
-
-**Who holds back the vacuum horizon: a transaction open too long, or a forgotten prepared (2PC) transaction?**
-
-```bash
-~/kbdiag txn
-```
-
-The oldest transaction id first, with the sessions or prepared transaction holding it, then the open transactions and prepared ones. Open transactions WARN at 300 seconds and prepared transactions at 900, with a `ROLLBACK PREPARED` / `COMMIT PREPARED` suggestion printed for you to decide. Prepared transactions live on the primary; on a standby they are reported as not applicable.
-
-→ [txn]({{< relref "/docs/reference/txn" >}})
-
-## Waits {#waits}
-
-**What are sessions waiting on right now?**
-
-```bash
-~/kbdiag waits
-```
-
-The sessions doing something, grouped by wait event and state with their PIDs, biggest pile first. Idle sessions and background processes idling in their main loop are only counted. It summarizes without thresholds; use `locks` for how long and on whom.
-
-→ [waits]({{< relref "/docs/reference/waits" >}}) · [Scenario: long-running SQL]({{< relref "/docs/scenarios/slow-sql" >}})
-
-## Replication slots {#slots}
-
-**Is a slot keeping WAL for a standby that is gone?**
-
-```bash
-~/kbdiag slots
-```
-
-Each slot with its consumer, the WAL it keeps and its `xmin`. An inactive slot keeps WAL and, with an `xmin`, holds back vacuum, so it is a WARN at once. The `verify` line sends you to `status` on the slot's downstream node to check whether it still receives WAL. kbdiag never drops a slot.
-
-→ [slots]({{< relref "/docs/reference/slots" >}})
-
-## Script integration {#automation}
-
-Every command sets its exit code from the verdict and supports `--json`:
-
-```bash
-~/kbdiag --json locks
-echo $?   # 0 OK, 1 WARN, 2 FAIL, 3 UNKNOWN, 64 usage error, 69 cannot connect
-```
-
-UNKNOWN means something could not be collected or seen, so kbdiag will not claim OK. 69 only means the connection failed; a database that accepts the connection but cannot answer is UNKNOWN. See [exit codes](../get-started/#exit-codes).
-
-## Not in this version {#not-yet}
-
-Replication lag, repmgr cluster checks, slow-SQL history, vacuum and bloat, deadlock history and correlated diagnosis are not in kbdiag 2.0 yet. The frozen shell toolkit [`v1.0.0`](https://github.com/Kevin-wenyu/kbdiag/releases/tag/v1.0.0) still has health checks and reports if you need them.
+`sql` ranks cumulative statistics, separated by `(dbid, userid, queryid)`; it is not a slow-query log. `profile`, `trace`, `bundle`, `triage`, `history` and deeper 2.1/2.2 extensions are future work, not released commands in this reference.

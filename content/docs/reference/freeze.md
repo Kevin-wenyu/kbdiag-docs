@@ -1,12 +1,62 @@
 ---
-title: "freeze: wraparound distance"
-description: "How far each database is from transaction ID wraparound, and the oldest tables of this one."
-weight: 90
+title: "freeze: diagnostic field card"
+description: "Instance-wide database ages plus table ages in the current database/schema; table scope is never all databases."
+weight: 110
 ---
+
+> Historical evidence retains original command names, operation IDs, PIDs and counters. Old routes inside captures are not current recipes; use section 2. JSON operation IDs remain compatible. Renaming a page does not upgrade untested branches to passed.
+
+## 1. When to run (scope & boundaries)
+
+Instance-wide database ages plus table ages in the current database/schema; table scope is never all databases.
+
+## 2. Common recipes
+
+```bash
+kbdiag freeze
+kbdiag freeze --schema app
+kbdiag -d otherdb freeze
+```
+
+## 3. SQL executed & production impact
+
+Reads catalogs, xid capability and server freeze limits. Schema filters apply to tables only. Uses 4-byte/8-byte xid detection; the V8 32-bit stop limit must not be applied to V9 64-bit xid. Never runs FREEZE.
+
+## 4. Reading the output & dual-version validation matrix
+
+Vacuum thresholds combine threshold, scale factor and estimated rows; table options can override defaults. A table past threshold with autovacuum enabled is merely due, not proof that autovacuum failed. Freeze compares database ages with server limits; investigate old transactions, prepared transactions and slot xmin when age is high.
+
+| Node | Validation | Exact build / tested scope |
+|---|---|---|
+| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; S4 scoped freeze OK/0; schema affects tables only. Width detection retained; no live high-xid/wraparound injection. V8: 4-byte xid. |
+| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; Prior freeze smoke retained; no wraparound or high-xid counter manipulation. |
+| KES V9 primary | `passed` | `KingbaseES V009R002C016`; S4 scoped freeze OK/0; schema affects tables only. Width detection retained; no live high-xid/wraparound injection. V9: 8-byte xid; 32-bit PG12 stop limit not applicable. |
+| KES V9 standby | `passed` | `KingbaseES V009R002C016`; Prior freeze smoke retained; no wraparound or high-xid counter manipulation. |
+
+
+### 4.1 Real captures
+
+These are sanitized November 29 lab captures from baseline `ca116f2` (including `a5ecce8` and `8ffcefb`). Only this domain's captures are listed; another command or a primary injection is not credited to this node. Uncaptured branches remain not_run / L1/L2_only.
+
+**V9 live excerpt** — `v9/s4-freeze.txt`, code `8ffcefb`.
+
+```text
+[OVERVIEW]
+  OK | freeze
+  KingbaseES V009R002C016 | primary | system@local endpoint=/tmp/.s.KINGBASE.54321 | 2026-11-29T15:32:05Z | db=test
+[FINDINGS]
+  No WARN/FAIL findings in collected evidence; check probe coverage below.
+[LIMITS]
+  autovacuum_freeze_max_age            10000000000
+  autovacuum_multixact_freeze_max_age  20000000000
+  xid stop limit                       64-bit xid (32-bit PG12 stop limit not applicable)
+```
+
+### Historical supplement: freeze
 
 Captured on 2026-10-07 (UTC+08) on a local KingbaseES V008R006C009B0014 primary and standby, database `test`, using `~/kbdiag` built from Go source commit `96c874f` (static linux/amd64 binary). This is lab evidence, not production validation. Both nodes were healthy and nothing was injected, so every example is OK. The WARN and FAIL cases were not produced in the lab (see the last section). Values belong to this capture only.
 
-## Usage
+### Usage
 
 ```text
 kbdiag freeze [--limit N] [--json]
@@ -17,9 +67,9 @@ kbdiag freeze [--limit N] [--json]
 | `--limit N` | Show at most N tables; default 20, `0` for all |
 | `--json` | Print JSON |
 
-Connection options are the same as for [`sessions`]({{< relref "/docs/reference/sessions" >}}). `--limit` only trims the table list; the findings always cover every database and every table.
+Connection options are the same as for [`session`]({{< relref "/docs/reference/session" >}}). `--limit` only trims the table list; the findings always cover every database and every table.
 
-## Healthy primary
+### Healthy primary
 
 ```bash
 ~/kbdiag freeze
@@ -104,16 +154,16 @@ Global Flags:
 EXIT_CODE=0
 ```
 
-## WARN and FAIL: not produced in the lab
+### WARN and FAIL: not produced in the lab
 
-Neither finding was produced, because it would take pushing the transaction counter to hundreds of millions of xids. Taken from the source, not captured, both with the id `freeze.database_age` (and `freeze.table_age` on `kbdiag table`):
+Neither finding was produced, because it would take pushing the transaction counter to hundreds of millions of xids. Taken from the source, not captured, both with the id `freeze.database_age` (and `freeze.table_age` on `kbdiag object table`):
 
 - WARN: a database's xid age is at or above `autovacuum_freeze_max_age`, or its multixact age is at or above `autovacuum_multixact_freeze_max_age`. The anti-wraparound autovacuum is due or cannot finish.
 - FAIL: the xid age is within 1 million of wraparound (or the multixact age within 100). The server refuses new transaction IDs, so writes fail.
 - Next steps point to `kbdiag txn` and `kbdiag slots` (what holds the horizon back), to `kbdiag -d <database> freeze` for the other databases, and to `VACUUM (FREEZE)` run on the primary.
 - If the limits could not be read, a FAIL can still be judged (the stop limit is a constant); below it the verdict is UNKNOWN.
 
-## Exit codes
+### Exit codes
 
 | Code | Meaning |
 |---|---|
@@ -125,3 +175,7 @@ Neither finding was produced, because it would take pushing the transaction coun
 | 69 | Cannot connect |
 
 [Back to the manual]({{< relref "/docs/reference" >}})
+
+## 5. What to do next
+
+Inspect kbdiag txn and kbdiag slots; reconnect with -d <database> for another database, and review maintenance on the primary.

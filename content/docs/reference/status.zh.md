@@ -1,20 +1,16 @@
 ---
 title: "status：实例第一眼总览"
 description: "快速查看角色、复制、启动时间、连接、数据库大小与本机磁盘。"
-weight: 5
+weight: 10
 ---
 
-> **实测基线（2026-11-29）**：V8/V9 已完成 S1–S6、S8、S9 真实注入与受控压力；S7 权限/兼容矩阵见同日独立只读验证。第 4 节按节点标明范围，主库注入不算作备库注入。摘录保留真实 PID/计数，敏感值已脱敏；时间点数据不是固定阈值。
-
----
+> 历史证据保留原始命令名、operation ID、PID 和计数；其中旧入口不是当前推荐用法。当前规范用法见第 2 节；JSON operation ID 保持兼容。没有重跑的分支不会因页面改名升级为通过。
 
 ## 1. 什么时候敲它（场景与边界）
 
 刚接入实例时运行 `kbdiag status`，先确认完整版本/模式、主备角色、复制概况、运行时间、普通用户连接水位、各数据库大小和本机数据目录磁盘。它是第一眼概览，不展开锁树、事务或 WAL 归档细节。
 
 判定只覆盖两条：普通用户已经无法连接报 `inst.connections` FAIL；备库未接收 WAL 报 `inst.upstream` WARN。主库上 upstream 为 `not_applicable`；远程连接读不到本机磁盘，disk 为 `not_applicable`，不应解读成磁盘健康。
-
----
 
 ## 2. 高频用法（直接复制）
 
@@ -26,15 +22,11 @@ kbdiag --host 127.0.0.1 -U monitor status
 
 本机 Unix socket 或明确确认指向目标节点的连接方式可读取本机磁盘；经代理/端口转发时，即使 host 看起来像 localhost，也先核实实际目标。
 
----
-
 ## 3. 背后执行的 SQL 与生产影响
 
 读取实例身份、下游/上游复制状态、数据库连接/大小和可用的本机磁盘信息。单连接、只读采集；不扫描业务表，不做切换或修复。远程连接不会用服务器路径假装本机 statfs 结果。
 
 普通用户连接数已到上限会 FAIL；备库无 receiver、receiver 非 streaming 或最后消息超过 `wal_receiver_timeout` 会 WARN。其它未采到或被权限遮蔽的数据保留 UNKNOWN/缺失语义。
-
----
 
 ## 4. 输出怎么看与双版本验证矩阵
 
@@ -119,13 +111,11 @@ kbdiag --host 127.0.0.1 -U monitor status
 
 实验室为 2c4g VM，压力为 4 个限速客户端、28 秒；未写满磁盘、耗尽连接、制造大规模锁风暴、长时 soak、真实回卷或授权过期。这些分支仍为 not_run 或 L1/L2_only；system 账号注入不能替代独立的 S7 权限矩阵。
 
----
-
 ## 5. 看到异常下一步做什么
 
 | 信号 | 下一步 |
 |---|---|
-| 连接耗尽/普通用户无法连接 | 检查连接上限与会话来源，再用 `kbdiag sessions` 分析占用 |
-| 备库没有接收 WAL | `kbdiag ha repl` 检查 receiver、状态和 last message |
+| 连接耗尽/普通用户无法连接 | 检查连接上限与会话来源，再用 `kbdiag session` 分析占用 |
+| 备库没有接收 WAL | `kbdiag repl` 检查 receiver、状态和 last message |
 | 磁盘空间紧张 | `kbdiag space` 查看数据目录、WAL 和表空间所在文件系统 |
-| 数据库/复制摘要异常 | 分别用 `kbdiag ha`、`kbdiag wal` 深入检查 |
+| 数据库/复制摘要异常 | 分别用 `kbdiag repl`、`kbdiag wal` 深入检查 |

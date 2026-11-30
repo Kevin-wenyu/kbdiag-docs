@@ -1,20 +1,16 @@
 ---
 title: "status: first-glance instance overview"
 description: "Quickly inspect role, replication, uptime, connections, database sizes and local disk."
-weight: 5
+weight: 10
 ---
 
-> **Live evidence (2026-11-29)**: V8/V9 real S1–S6, S8 and S9 fault injection and controlled stress completed; S7 permissions/compatibility were separately verified read-only. Section 4 is node-specific: primary injections are not credited to standbys. Excerpts preserve actual PIDs/counters, with sensitive values sanitized; snapshot values are not fixed thresholds.
-
----
+> Historical evidence retains original command names, operation IDs, PIDs and counters. Old routes inside captures are not current recipes; use section 2. JSON operation IDs remain compatible. Renaming a page does not upgrade untested branches to passed.
 
 ## 1. When to run (scope & boundaries)
 
 Run `kbdiag status` after connecting to check full version/mode, primary/standby role, replication summary, uptime, ordinary-user connection headroom, database sizes and local data-directory disk. It is a first-glance overview, not a lock tree, transaction or archive deep dive.
 
 It judges two conditions: inability of ordinary users to connect is `inst.connections` FAIL; a standby not receiving WAL is `inst.upstream` WARN. On a primary, upstream is `not_applicable`. A remote connection cannot read local disk, so disk is `not_applicable`, not evidence of healthy capacity.
-
----
 
 ## 2. Common recipes
 
@@ -26,15 +22,11 @@ kbdiag --host 127.0.0.1 -U monitor status
 
 A local Unix socket or a connection known to target the intended node can read local disk. With a proxy or port forward, verify the actual endpoint even if the host appears to be localhost.
 
----
-
 ## 3. SQL executed & production impact
 
 Reads instance identity, upstream/downstream replication state, database connections/sizes and available local disk information. Collection is read-only over one connection; it does not scan application tables, switch roles or repair issues. A remote connection does not pretend that server paths provide local statfs results.
 
 Exhausted ordinary-user connections raise FAIL. A standby with no receiver, a non-streaming receiver, or a last message older than `wal_receiver_timeout` raises WARN. Other missing or privilege-masked data keeps its UNKNOWN/missing semantics.
-
----
 
 ## 4. Reading the output & dual-version validation matrix
 
@@ -119,13 +111,11 @@ Sources are clean captures under local `/tmp/kbdiag-live-examples/v8/` and `v9/`
 
 The lab used 2c4g VMs and four paced clients for 28 seconds. No disk filling, connection saturation, large lock storm, long soak, live wraparound or expiry fault was attempted. These paths remain not_run or L1/L2_only; system-account injection does not replace the separate S7 permission matrix.
 
----
-
 ## 5. What to do next
 
 | Signal | Next step |
 |---|---|
-| Connections exhausted/ordinary users cannot connect | Check limits and session sources, then use `kbdiag sessions` to find consumers |
-| Standby is not receiving WAL | `kbdiag ha repl` to inspect receiver, state and last message |
+| Connections exhausted/ordinary users cannot connect | Check limits and session sources, then use `kbdiag session` to find consumers |
+| Standby is not receiving WAL | `kbdiag repl` to inspect receiver, state and last message |
 | Disk space is low | `kbdiag space` to inspect filesystems for data, WAL and tablespaces |
-| Database/replication summary looks unusual | Drill into `kbdiag ha` and `kbdiag wal` |
+| Database/replication summary looks unusual | Drill into `kbdiag repl` and `kbdiag wal` |

@@ -1,12 +1,93 @@
 ---
-title: "vacuum: dead tuples and autovacuum"
-description: "Which tables have the most dead tuples, whether autovacuum will clean them, and what is vacuuming now."
+title: "vacuum: diagnostic field card"
+description: "Current-database dead tuples, autovacuum settings and progress, optionally filtered by schema."
 weight: 100
+aliases: ["/docs/reference/maint/"]
 ---
+
+> Historical evidence retains original command names, operation IDs, PIDs and counters. Old routes inside captures are not current recipes; use section 2. JSON operation IDs remain compatible. Renaming a page does not upgrade untested branches to passed.
+
+## 1. When to run (scope & boundaries)
+
+Current-database dead tuples, autovacuum settings and progress, optionally filtered by schema.
+
+## 2. Common recipes
+
+```bash
+kbdiag vacuum
+kbdiag vacuum --schema app
+kbdiag vacuum --limit 20
+```
+
+## 3. SQL executed & production impact
+
+Reads statistics, reloptions and maintenance settings, never executes VACUUM. Dead tuples are estimates, not proof of bloat. Being due with autovacuum enabled is not itself a failure; standby-local maintenance statistics can be not_applicable.
+
+## 4. Reading the output & dual-version validation matrix
+
+Vacuum thresholds combine threshold, scale factor and estimated rows; table options can override defaults. A table past threshold with autovacuum enabled is merely due, not proof that autovacuum failed. Freeze compares database ages with server limits; investigate old transactions, prepared transactions and slot xmin when age is high.
+
+| Node | Validation | Exact build / tested scope |
+|---|---|---|
+| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; S4 UPDATE/DELETE with table autovacuum disabled: target vacuum.table_disabled WARN/1, decoy unflagged; cleanup OK/0. |
+| KES V8 standby | `not_applicable` | `KingbaseES V008R006C009B0014`; Standby-local maintenance statistics not_applicable; no standby vacuum fault injection. |
+| KES V9 primary | `passed` | `KingbaseES V009R002C016`; S4 UPDATE/DELETE with table autovacuum disabled: target vacuum.table_disabled WARN/1, decoy unflagged; cleanup OK/0. |
+| KES V9 standby | `not_applicable` | `KingbaseES V009R002C016`; Standby-local maintenance statistics not_applicable; no standby vacuum fault injection. |
+
+
+### 4.1 Real captures
+
+These are sanitized November 29 lab captures from baseline `ca116f2` (including `a5ecce8` and `8ffcefb`). Only this domain's captures are listed; another command or a primary injection is not credited to this node. Uncaptured branches remain not_run / L1/L2_only.
+
+**V8 live excerpt** — `v8/s4-vacuum.txt`, code `a5ecce8`.
+
+```text
+[OVERVIEW]
+  WARN | vacuum
+  primary | system@local endpoint=/tmp/.s.KINGBASE.54321 | 2026-11-29T15:36:15Z | db=test
+[FINDINGS]
+  WARN vacuum.table_disabled: table kb_s4.dead has 18000 dead tuples, past its autovacuum threshold 1250, but
+    autovacuum is off for it (autovacuum_enabled=off): nothing will clean it
+[SETTINGS]
+  autovacuum    on  (3 workers, naptime 1m 0s)
+  track_counts  on
+  threshold     50 + 0.2 x reltuples
+[RUNNING]
+  0
+[TABLES IN TEST]
+  2, most dead tuples first
+  table        dead   live  threshold  due  autovacuum  last autovacuum  last vacuum
+  kb_s4.dead   18000  6000  1250       yes  off         never            never
+  kb_s4.decoy  0      1     50         -    on          never            never
+```
+
+**V9 live excerpt** — `v9/s4-vacuum.txt`, code `8ffcefb`.
+
+```text
+[OVERVIEW]
+  WARN | vacuum
+  primary | system@local endpoint=/tmp/.s.KINGBASE.54321 | 2026-11-29T15:32:03Z | db=test
+[FINDINGS]
+  WARN vacuum.table_disabled: table kb_s4.dead has 14999 dead tuples, past its autovacuum threshold 2050, but
+    autovacuum is off for it (autovacuum_enabled=off): nothing will clean it
+[SETTINGS]
+  autovacuum    on  (3 workers, naptime 1m 0s)
+  track_counts  on
+  threshold     50 + 0.2 x reltuples
+[RUNNING]
+  0
+[TABLES IN TEST]
+  2, most dead tuples first
+  table        dead   live  threshold  due  autovacuum  last autovacuum  last vacuum
+  kb_s4.dead   14999  5001  2050       yes  off         never            never
+  kb_s4.decoy  0      0     49.8       -    on          never            never
+```
+
+### Historical supplement: vacuum
 
 Captured on 2026-10-07 (UTC+08) on a local KingbaseES V008R006C009B0014 primary and standby, database `test`, using `~/kbdiag` built from Go source commit `96c874f` (static linux/amd64 binary). This is lab evidence, not production validation. The WARN example was created by an injection script: it made table `public.kbdiag_inj_dead` with `autovacuum_enabled=off`, inserted 10000 rows and deleted 5000, so the table holds 5000 dead tuples that nothing will clean. Values belong to this capture only.
 
-## Usage
+### Usage
 
 ```text
 kbdiag vacuum [--limit N] [--json]
@@ -17,9 +98,9 @@ kbdiag vacuum [--limit N] [--json]
 | `--limit N` | Show at most N tables; default 20, `0` for all |
 | `--json` | Print JSON |
 
-Connection options are the same as for [`sessions`]({{< relref "/docs/reference/sessions" >}}). `--limit` only trims the table list; the findings cover every table. `vacuum` looks at the database you are connected to (default `test`).
+Connection options are the same as for [`session`]({{< relref "/docs/reference/session" >}}). `--limit` only trims the table list; the findings cover every table. `vacuum` looks at the database you are connected to (default `test`).
 
-## Healthy primary
+### Healthy primary
 
 ```bash
 ~/kbdiag vacuum
@@ -67,7 +148,7 @@ EXIT_CODE=0
 - `tables` is ordered by dead tuples. `threshold` is the autovacuum trigger line for that table, computed the way the server does it (float4, and per-table `reloptions` override the global values). `due` says whether the dead tuples are past that line. `autovacuum` is the table's own switch.
 - The list is sorted by dead tuples, and the top rows have 0, so no table is due. `last autovacuum never` on every table only says autovacuum never had to run on these tables since the statistics reset.
 
-## Standby
+### Standby
 
 ```bash
 ~/kbdiag vacuum
@@ -90,7 +171,7 @@ EXIT_CODE=0
 
 Table statistics are local to each node and stay 0 on a standby, and autovacuum does not run there, so `running` and `tables` are `not_applicable`. The settings are still shown. Run `vacuum` on the primary.
 
-## A table that nobody will clean
+### A table that nobody will clean
 
 ```bash
 ~/kbdiag vacuum
@@ -144,9 +225,9 @@ EXIT_CODE=1
 - The other finding of this command, `vacuum.disabled` (WARN), was not produced in the lab: it means `autovacuum` or `track_counts` is off (taken from the source), so no table is vacuumed automatically any more except for the anti-wraparound vacuum. The `fix` is `ALTER SYSTEM SET <the switch> = on` followed by a reload.
 - When `track_counts` is off the table probe is `skipped`: the counters are frozen, so old values are not shown as current.
 
-For the same table seen from the [`table`]({{< relref "/docs/reference/table" >}}) command, see its page.
+For the same table seen from the [`table`]({{< relref "/docs/reference/object" >}}) command, see its page.
 
-## Exit codes
+### Exit codes
 
 | Code | Meaning |
 |---|---|
@@ -157,3 +238,7 @@ For the same table seen from the [`table`]({{< relref "/docs/reference/table" >}
 | 69 | Cannot connect |
 
 [Back to the manual]({{< relref "/docs/reference" >}})
+
+## 5. What to do next
+
+Verify table settings and progress, then inspect kbdiag txn and kbdiag slots for horizon holders before planning maintenance.
