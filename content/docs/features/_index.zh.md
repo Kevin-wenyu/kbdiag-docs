@@ -1,95 +1,60 @@
 ---
-title: "功能概览"
-description: "按要回答的问题选命令：实例、会话、锁、事务、等待、复制槽。"
+title: "功能总览"
+description: "按问题和作用域选择 17 个规范命令。"
 weight: 20
 ---
 
-从你要回答的问题出发。示例假设二进制放在 `~/kbdiag`；全部参数和输出字段见[使用手册](../reference/)。
+先确定问题与作用域。`check` 是有界九域巡检，不是逐表审计。
 
-## 实例概况 {#instance}
+## 总入口 {#group-0}
 
-**这是个什么实例，基本面正常吗？**
+| 命令 | 用途 / 深钻 |
+|---|---|
+| [`status`]({{< relref "/docs/reference/status" >}}) | 登机第一眼：身份、角色、连接与覆盖 |
+| [`check`]({{< relref "/docs/reference/check" >}}) | 九域有界巡检；check --html patrol.html |
 
-```bash
-~/kbdiag status
-```
+## 运行与并发 {#group-1}
 
-版本、角色（主 / 备）、运行时长、连接数、给哪些备库发 WAL（备库则是从哪里收 WAL）、各库大小，以及数据目录所在的磁盘。普通用户可用的连接（`max_connections` 减去 `superuser_reserved_connections`）全部占满时 FAIL；备库没在收 WAL 时 WARN。
+| 命令 | 用途 / 深钻 |
+|---|---|
+| [`session`]({{< relref "/docs/reference/session" >}}) | session <pid>；session waits |
+| [`lock`]({{< relref "/docs/reference/lock" >}}) | lock <pid>；lock --tree；lock --table <table> |
+| [`txn`]({{< relref "/docs/reference/txn" >}}) | 事务视界；txn --xid=<id>；txn --gid=<gid> |
+| [`progress`]({{< relref "/docs/reference/progress" >}}) | 正在运行的 VACUUM、CREATE INDEX、CLUSTER、CHECKPOINT 阶段 |
 
-→ [status]({{< relref "/docs/reference/status" >}})
+## 工作负载 {#group-2}
 
-## 会话 {#sessions}
+| 命令 | 用途 / 深钻 |
+|---|---|
+| [`sql`]({{< relref "/docs/reference/sql" >}}) | sql top；sql show --id=<int64>；累计统计 |
 
-**连接是谁占的，哪些会话在干活，某个会话在干什么？**
+## 存储与对象 {#group-3}
 
-```bash
-~/kbdiag sessions
-~/kbdiag session <pid>
-```
+| 命令 | 用途 / 深钻 |
+|---|---|
+| [`space`]({{< relref "/docs/reference/space" >}}) | 本地文件系统、WAL、数据库、表空间总账 |
+| [`object`]({{< relref "/docs/reference/object" >}}) | object summary；object table/index/seq [name] |
+| [`vacuum`]({{< relref "/docs/reference/vacuum" >}}) | 当前库死元组与 autovacuum；--schema |
+| [`freeze`]({{< relref "/docs/reference/freeze" >}}) | 全实例库龄与当前库表龄 |
 
-`sessions` 按用户、库、应用、客户端给连接计数，再列出不是 idle 的客户端会话，事务最久的排前面；idle in transaction 超过 300 秒报 WARN。`session <pid>` 看单个会话的全貌：它是谁、完整 SQL、在等什么锁、被谁挡住、挡住了谁、持有什么。
+## 持久化与刷盘 {#group-4}
 
-→ [sessions]({{< relref "/docs/reference/sessions" >}}) · [session]({{< relref "/docs/reference/session" >}})
+| 命令 | 用途 / 深钻 |
+|---|---|
+| [`wal`]({{< relref "/docs/reference/wal" >}}) | WAL 位置、体积、保留原因；wal archive |
+| [`checkpoint`]({{< relref "/docs/reference/checkpoint" >}}) | 检查点、bgwriter 与后端写脏页计数 |
 
-## 锁 {#locks}
+## 复制与实例 {#group-5}
 
-**谁在等锁，被哪个会话挡住？**
+| 命令 | 用途 / 深钻 |
+|---|---|
+| [`repl`]({{< relref "/docs/reference/repl" >}}) | 本节点内核流复制、同步状态与差距 |
+| [`slots`]({{< relref "/docs/reference/slots" >}}) | 复制槽与消费者；slots <name> |
+| [`cluster`]({{< relref "/docs/reference/cluster" >}}) | 外部 repmgr 拓扑；默认连接 esrep |
+| [`server`]({{< relref "/docs/reference/server" >}}) | 实例摘要；server params；server license |
 
-```bash
-~/kbdiag locks
-```
+## 作用域与解释
 
-先列挡路者，挡住会话最多的在最上面；再列每个等锁的会话，等得最久的在前。等超过 10 秒的各报一条 WARN，写明直接挡路者，`verify` 行指向挡路者的 `session`。挡路链有好几层时，一跳一跳往上找。
+`session`、`lock`、`txn`、`progress`、`repl`、`slots`、`server` 面向当前连接实例；锁对象名只解析当前库或共享对象。`object`、`vacuum` 面向当前库；`freeze` 同时展示全实例库龄与当前库表龄；`space` 含仅限本机的文件系统证据。`cluster` 使用 repmgr 元数据库，通常为 esrep。
 
-→ [locks]({{< relref "/docs/reference/locks" >}}) · [场景：锁等待]({{< relref "/docs/scenarios/lock-waits" >}})
-
-## 事务 {#txn}
-
-**哪个事务开得太久，有没有被遗忘的两阶段事务？**
-
-```bash
-~/kbdiag txn
-```
-
-先给最老的事务号，以及持有它的会话或两阶段事务，再列开着的事务和两阶段事务。开着的事务 300 秒报 WARN，两阶段事务 900 秒报 WARN，并打印 `ROLLBACK PREPARED` / `COMMIT PREPARED` 建议供你决定。两阶段事务只在主库上查得到；备库上报告为不适用。
-
-→ [txn]({{< relref "/docs/reference/txn" >}})
-
-## 等待事件 {#waits}
-
-**会话现在都在等什么？**
-
-```bash
-~/kbdiag waits
-```
-
-把在干活的会话按等待事件和状态分组，附带 PID，扎堆最多的在前；idle 的会话和在主循环里空闲的后台进程只计数。只汇总、不设阈值；等了多久、被谁挡住，用 `locks` 看。
-
-→ [waits]({{< relref "/docs/reference/waits" >}}) · [场景：长时间运行的 SQL]({{< relref "/docs/scenarios/slow-sql" >}})
-
-## 复制槽 {#slots}
-
-**有没有槽在为一个已经不在的备库保留 WAL？**
-
-```bash
-~/kbdiag slots
-```
-
-列出每个槽的消费者、保留的 WAL 和 `xmin`。未激活的槽会一直保留 WAL，带 `xmin` 的还会压着清理视界，所以直接报 WARN。`verify` 行让你到这个槽的下游节点上跑 `status`，确认它还在不在收 WAL。kbdiag 从不删槽。
-
-→ [slots]({{< relref "/docs/reference/slots" >}})
-
-## 脚本集成 {#automation}
-
-每条命令都按结论设置退出码，并支持 `--json`：
-
-```bash
-~/kbdiag --json locks
-echo $?   # 0 OK，1 WARN，2 FAIL，3 UNKNOWN，64 参数错误，69 连不上
-```
-
-UNKNOWN 表示有东西没采到或看不到，所以 kbdiag 不说 OK。69 只表示连接失败；连上了但答不上来的库是 UNKNOWN。见[退出码](../get-started/#exit-codes)。
-
-## 当前版本还没有的 {#not-yet}
-
-复制延迟、repmgr 集群检查、慢 SQL 历史、vacuum 与膨胀、死锁历史以及关联诊断，kbdiag 2.0 还没有。需要健康检查和报告的话，冻结的 shell 版 [`v1.0.0`](https://github.com/Kevin-wenyu/kbdiag/releases/tag/v1.0.0) 仍然可用。
+`sql` 排名来自累计统计，按 `(dbid, userid, queryid)` 区分，不是慢查询日志。`profile`、`trace`、`bundle`、`triage`、`history` 及更深的 2.1/2.2 扩展仍属后续工作，不列为本版已发布命令。

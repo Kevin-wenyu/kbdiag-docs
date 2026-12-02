@@ -1,7 +1,11 @@
 import importlib.util
+import contextlib
+import io
+import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 spec = importlib.util.spec_from_file_location('check_site', Path(__file__).with_name('check-site.py'))
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
@@ -38,6 +42,133 @@ class ValidationTests(unittest.TestCase):
     def test_missing_search_target(self):
         errors=self.check('<div data-td-index-src="search.json"></div>',{'search.json':'[{"ref":"https://example.com/site/absent/"}]'})
         self.assertTrue(any('Search index' in e for e in errors))
+
+    def test_external_links_are_not_local_failures(self):
+        self.assertEqual(self.check('<a href="https://elsewhere.example/absent/">external</a>'), [])
+
+    def test_encoded_fragment(self):
+        self.assertEqual(self.check('<a href="#%E4%B8%AD%E6%96%87">jump</a><h2 id="中文">title</h2>'), [])
+
+    def test_root_without_html_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            errors, _, _ = module.validate(Path(directory), 'https://example.com/site/', {})
+            self.assertIn('No HTML files: run Hugo first', errors)
+
+
+class SourceTests(unittest.TestCase):
+    def fixture(self, root):
+        for zh in (False, True):
+            suffix = '.zh.md' if zh else '.md'
+            for command in sorted(module.COMMANDS):
+                path = root/'docs/reference'/(command+suffix)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                aliases = [f'/docs/reference/{old}/' for old in module.LEGACY.get(command, ())]
+                text = '---\ntitle: '+command+'\naliases: '+json.dumps(aliases)+'\n---\n'
+                text += '\n'.join(f'## {n}. section\n' for n in range(1, 6))
+                text += '\n'.join(f'| KES {version} {role} | not_run |' for version in ('V8','V9') for role in ('primary','standby'))
+                path.write_text(text)
+            (root/'docs/reference'/('_index'+suffix)).write_text('---\ntitle: Reference\n---\n')
+
+    def inspect(self, mutate=None):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.fixture(root)
+            if mutate:
+                mutate(root)
+            return module.validate_sources(root)
+
+    def test_explicit_locked_tree_is_seventeen(self):
+        self.assertEqual(len(module.COMMANDS), 17)
+        self.assertIn('server', module.COMMANDS)
+        self.assertEqual(self.inspect(), ([], 18, 18))
+
+    def test_missing_translation_anywhere(self):
+        def mutate(root):
+            (root/'extra.md').write_text('Untranslated page')
+        self.assertIn('Missing ZH translation: extra.md', self.inspect(mutate)[0])
+
+    def test_chinese_only_page(self):
+        self.assertIn('Missing EN translation: orphan.md', self.inspect(lambda root: (root/'orphan.zh.md').write_text('孤页'))[0])
+
+    def test_extra_legacy_card_rejected_even_if_bilingual(self):
+        def mutate(root):
+            for suffix in ('.md', '.zh.md'):
+                (root/'docs/reference'/('locks'+suffix)).write_text('Legacy duplicate')
+        self.assertTrue(any('extra=' in e and 'locks' in e for e in self.inspect(mutate)[0]))
+
+    def test_missing_canonical_pair(self):
+        def mutate(root):
+            for suffix in ('.md', '.zh.md'):
+                (root/'docs/reference'/('server'+suffix)).unlink()
+        self.assertTrue(any('missing=' in e and 'server' in e for e in self.inspect(mutate)[0]))
+
+    def test_duplicate_card_in_subdirectory(self):
+        def mutate(root):
+            nested = root/'docs/reference/nested'
+            nested.mkdir()
+            (nested/'lock.md').write_text('Duplicate canonical basename')
+            (nested/'lock.zh.md').write_text('重复页')
+        self.assertTrue(any('nested/lock' in e for e in self.inspect(mutate)[0]))
+
+    def test_missing_field_card_section(self):
+        def mutate(root):
+            path = root/'docs/reference/lock.md'
+            path.write_text(path.read_text().replace('## 3. section', '### Different heading'))
+        self.assertTrue(any('five numbered' in e for e in self.inspect(mutate)[0]))
+
+    def test_missing_alias(self):
+        def mutate(root):
+            path = root/'docs/reference/object.zh.md'
+            path.write_text(path.read_text().replace('/docs/reference/table/', '/wrong/'))
+        self.assertTrue(any('missing legacy alias table' in e for e in self.inspect(mutate)[0]))
+
+    def test_missing_matrix_node(self):
+        def mutate(root):
+            path = root/'docs/reference/lock.md'
+            path.write_text(path.read_text().replace('KES V9 standby', 'KES V8 standby'))
+        self.assertTrue(any('validation matrix' in e for e in self.inspect(mutate)[0]))
+
+    def test_relref_to_removed_page_rejected_even_with_alias(self):
+        def mutate(root):
+            with (root/'docs/reference/lock.md').open('a') as f:
+                f.write('\n[old]({{< relref "/docs/reference/locks" >}})')
+        self.assertTrue(any('broken relref' in e for e in self.inspect(mutate)[0]))
+
+    def test_relref_page_section_and_fragment(self):
+        def mutate(root):
+            with (root/'docs/reference/lock.md').open('a') as f:
+                f.write('\n[x]({{< relref "/docs/reference/txn#scope" >}})')
+                f.write('\n[x]({{< relref "/docs/reference" >}})')
+                f.write('\n[x]({{< relref "session" >}})')
+                f.write('\n[x]({{< relref "../reference/session" >}})')
+        self.assertEqual(self.inspect(mutate)[0], [])
+
+    def test_content_requires_no_historical_commit_marker(self):
+        # The fixture has no evidence commit hash or fixed PID; source validation is structural.
+        self.assertEqual(self.inspect()[0], [])
+
+
+class BuildTests(unittest.TestCase):
+    def test_default_validation_requires_successful_clean_hugo_build(self):
+        with patch.object(module, 'validate_sources', return_value=([], 27, 27)), \
+             patch.object(module.subprocess, 'run') as run, \
+             patch.object(module, 'validate', return_value=([], 101, 5403)), \
+             patch('sys.argv', ['check-site.py']), contextlib.redirect_stdout(io.StringIO()):
+            run.return_value.returncode = 0
+            self.assertFalse(module.main())
+            command = run.call_args.args[0]
+            self.assertIn('--minify', command)
+            self.assertIn('--cleanDestinationDir', command)
+            self.assertIn('--panicOnWarning', command)
+
+    def test_build_failure_rejects_stale_public_output(self):
+        with patch.object(module, 'validate_sources', return_value=([], 27, 27)), \
+             patch.object(module.subprocess, 'run') as run, \
+             patch.object(module, 'validate') as validate, \
+             patch('sys.argv', ['check-site.py']), contextlib.redirect_stdout(io.StringIO()):
+            run.return_value.returncode = 1
+            self.assertTrue(module.main())
+            validate.assert_not_called()
 
 if __name__=='__main__':
     unittest.main()

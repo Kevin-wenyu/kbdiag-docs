@@ -1,20 +1,46 @@
 ---
-title: "checkpoint：检查点"
-description: "最近一次 checkpoint，定时和被请求的各多少，脏页是谁写的，相关参数。"
-weight: 190
+title: "checkpoint：诊断实战卡"
+description: "查看实例检查点与写脏页计数；备库 restartpoint 尝试次数与主库含义不同。"
+weight: 130
 ---
+
+> 历史证据保留原始命令名、operation ID、PID 和计数；其中旧入口不是当前推荐用法。当前规范用法见第 2 节；JSON operation ID 保持兼容。没有重跑的分支不会因页面改名升级为通过。
+
+## 1. 什么时候敲它（场景与边界）
+
+查看实例检查点与写脏页计数；备库 restartpoint 尝试次数与主库含义不同。
+
+## 2. 高频用法（直接复制）
+
+```bash
+kbdiag checkpoint
+kbdiag checkpoint --json
+```
+
+## 3. 背后执行的 SQL 与生产影响
+
+读取 checkpoint/bgwriter 统计、控制信息与参数，不执行 CHECKPOINT。累计次数不能直接证明检查点频繁或 I/O 根因。
+
+## 4. 输出怎么看与双版本验证矩阵
+
+| 节点 | 验证状态 | 范围 |
+|---|---|---|
+| KES V8 primary | `passed` | 保留以下有日期的历史采集，范围以摘录为准 |
+| KES V8 standby | `passed` | 保留历史 smoke，不算新故障注入 |
+| KES V9 primary | `not_run` | 本卡未收录 V9 专项采集，不外推 V8 结果 |
+| KES V9 standby | `not_run` | 本卡未收录 V9 专项采集 |
 
 采集于 2026-10-07（UTC+08），本地 KingbaseES V008R006C009B0014 主节点和备节点，数据库 `test`。工具是 Go 版源码提交 `96c874f` 编译的 `~/kbdiag`（linux/amd64 静态二进制）。这是测试环境实测，不代表生产环境验收。没有注入故障。数值只属于本次采样。
 
-## 用法
+### 用法
 
 ```text
 kbdiag checkpoint [--json]
 ```
 
-没有自己的参数。连接参数和 [`sessions`]({{< relref "/docs/reference/sessions" >}}) 相同。
+没有自己的参数。连接参数和 [`session`]({{< relref "/docs/reference/session" >}}) 相同。
 
-## 主库
+### 主库
 
 ```bash
 ~/kbdiag checkpoint
@@ -52,7 +78,7 @@ EXIT_CODE=0
 - `settings` 是相关参数。
 - 只展示，所以任何一个 probe 没采到，结论就是 UNKNOWN；OK 只表示“都采到了”，不表示数值好。
 
-## 备库
+### 备库
 
 ```bash
 ~/kbdiag checkpoint
@@ -86,7 +112,7 @@ EXIT_CODE=0
 - 备库上这些不是 restartpoint 的计数。PG12 的 checkpointer 每次尝试都加一，没有新的 checkpoint 记录时每 15 秒试一次（这个环境里 4 天有 15917 次），所以文本写 `restartpoint attempts`，也不给比例。
 - 标题写明：最近一次 restartpoint 起点的 checkpoint 记录是主库写的，所以时间是主库的。
 
-## 退出码
+### 退出码
 
 | 退出码 | 含义 |
 |---|---|
@@ -96,3 +122,7 @@ EXIT_CODE=0
 | 69 | 连不上数据库 |
 
 [返回使用手册]({{< relref "/docs/reference" >}})
+
+## 5. 看到异常下一步做什么
+
+核对重置窗口与负载，继续查看 kbdiag wal 和 kbdiag server params，再评估是否需要调整。

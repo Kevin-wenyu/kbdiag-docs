@@ -1,20 +1,16 @@
 ---
 title: "check: nine-domain health patrol"
 description: "Run a bounded read-only patrol and create a shareable offline static HTML report."
-weight: 195
+weight: 20
 ---
 
-> **Live evidence (2026-11-29)**: V8/V9 real S1–S6, S8 and S9 fault injection and controlled stress completed; S7 permissions/compatibility were separately verified read-only. Section 4 is node-specific: primary injections are not credited to standbys. Excerpts preserve actual PIDs/counters, with sensitive values sanitized; snapshot values are not fixed thresholds.
-
----
+> Historical evidence retains original command names, operation IDs, PIDs and counters. Old routes inside captures are not current recipes; use section 2. JSON operation IDs remain compatible. Renaming a page does not upgrade untested branches to passed.
 
 ## 1. When to run (scope & boundaries)
 
 Run `kbdiag check` after connecting to patrol nine domains: connections, license, disk, replication, slots, archive, freeze, locks and txn. Output explicitly distinguishes `covered`, missing, `not_applicable` and redacted coverage; missing evidence is never presented as healthy.
 
 Use `check --html <file>` to create a static offline report for handoff or records. HTML rendering reuses the same facts and does not collect extra SQL or remediate issues.
-
----
 
 ## 2. Common recipes
 
@@ -26,15 +22,11 @@ kbdiag check --html ./patrol.html
 
 HTML defaults to a privacy mode that omits raw SQL. The output uses mode 0600, a same-directory temporary file and atomic rename; check destination directory permissions before sharing.
 
----
-
 ## 3. SQL executed & production impact
 
 `check` reuses one bounded set of read-only probes for its nine domains; HTML output does not rerun SQL. Role-inapplicable probes are `not_applicable`; collection failures, skipped probes and redacted fields remain distinct. The command has a total budget and does not walk application tables or object sizes.
 
 HTML is fully static: zero JavaScript, CDN, external fonts or network links. Its CSP is `default-src 'none'; style-src 'unsafe-inline'; img-src 'none'; script-src 'none'`. Go `html/template` escapes content, raw SQL is omitted by default, and files are atomically written with mode 0600.
-
----
 
 ## 4. Reading the output & dual-version validation matrix
 
@@ -100,9 +92,7 @@ Sources are clean captures under local `/tmp/kbdiag-live-examples/v8/` and `v9/`
   txn | ok | OK | no WARN/FAIL findings | kbdiag txn
 ```
 
-The S8 active SQL is privacy-test evidence, not a second default-threshold alarm: only slot.inactive is expected here. Default HTML omits raw SQL; it is not merely literal masking. Both variants were 0600, had no script elements and used strict CSP; the synthetic marker appeared only with explicit --html-raw-sql. Table-disabled autovacuum belongs to maint vacuum.
-
----
+The S8 active SQL is privacy-test evidence, not a second default-threshold alarm: only slot.inactive is expected here. Default HTML omits raw SQL; it is not merely literal masking. Both variants were 0600, had no script elements and used strict CSP; the synthetic marker appeared only with explicit --html-raw-sql. Table-disabled autovacuum belongs to vacuum.
 
 ## 5. What to do next
 

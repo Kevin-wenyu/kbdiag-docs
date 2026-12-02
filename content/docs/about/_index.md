@@ -1,44 +1,25 @@
 ---
 title: "About kbdiag"
-description: "Read-only command-line diagnostics for KingbaseES: a verdict, the evidence and the next step."
+description: "Purpose, supported builds and operating boundaries."
 weight: 10
 ---
 
-## What problem does it solve? {#purpose}
+## Purpose {#purpose}
 
-When something feels wrong with a database, the first questions are usually the same: who is connected, who is waiting for a lock and who blocks them, which transaction has been open too long, whether a standby's slot is piling up WAL. Answering them means remembering system views and joining them by hand.
-
-kbdiag packages those questions into commands. Each command runs one read-only look at a live instance and prints a verdict, the evidence it is based on, and the next command to run.
-
-## Who is it for? {#audience}
-
-| Reader | Start with | What you get |
-|---|---|---|
-| Operations | `status`, `sessions` | Instance facts, connection pressure, sessions left idle in transaction |
-| DBAs | `locks`, `session <pid>`, `txn` | Who blocks whom, what a session holds, old and prepared transactions |
-| Monitoring scripts | any command, `--json` | A verdict in the exit code and a stable JSON report |
-
-## Look, query, diagnose {#layers}
-
-1. **Look:** one command gives one fact, such as the instance's role or its connection usage (`status`).
-2. **Query:** a focused command looks at one dimension in depth, such as lock waits (`locks`) or one session (`session <pid>`).
-3. **Diagnose:** correlating several dimensions into a root cause is planned for later versions. This version does look and query; each finding's `verify` line tells you which query to run next.
+kbdiag translates KingbaseES system evidence into a verdict, supporting facts and the next diagnostic command. It serves DBAs, operations teams and scripts handling sessions, locks, transaction horizons, workload, storage and replication.
 
 ## Runtime and requirements {#requirements}
 
-- KingbaseES V8R6 (tested on V008R006C009B0014), standalone or repmgr primary/standby.
-- One static Linux binary (amd64 or arm64). It speaks the wire protocol itself: no `ksql`, no runtime, no service.
-- Run it on the database host as the `kingbase` OS user over the local socket for the full picture. Other accounts and TCP work too; what they cannot see is reported, not hidden.
-- repmgr is optional.
+One static Linux amd64/arm64 binary speaks the database protocol directly; the database host needs no ksql, Go runtime or agent service. Supported families are **KES V8R6 + V9**; retained lab evidence identifies `V008R006C009B0014` and `V009R002C016`. SQL variants follow detected views, columns, mode and xid width, rather than a guessed version number. repmgr is optional and isolated in `cluster`.
 
 ## Operating boundaries {#boundaries}
 
-- **Read-only.** Every connection is a read-only transaction with a `lock_timeout`. Suggested fixes, such as `ROLLBACK PREPARED`, are printed for you to review and never run.
-- **No pretend OK.** When something the verdict depends on could not be collected or seen, and nothing visible is WARN or FAIL, the verdict is UNKNOWN (exit 3), not OK.
-- **One look, not monitoring.** Each run is a single sample. A clean result says nothing about a moment ago or a moment later.
+The diagnostic connection is read-only, uses a 500ms lock timeout, a total budget and cancellation. kbdiag does not run repairs, terminate sessions or execute online EXPLAIN ANALYZE. Some bounded exact-size requests can take relation locks; review the object card before opting in.
 
-kbdiag 2.0 is a Go rewrite. The shell toolkit (`v1.x`) is frozen; its other commands (health check, reports, performance and advisors) are available in release [`v1.0.0`](https://github.com/Kevin-wenyu/kbdiag/releases/tag/v1.0.0).
+`point`, `counter`, `delta` and `estimate` describe different evidence windows. Missing or masked evidence is explicit; a visible FAIL never hides missing coverage. Every run is a snapshot, not continuous monitoring. `check --html` produces an offline static file with mode 0600 and no JavaScript; raw SQL is omitted by default.
 
-## Next {#next}
+## Evidence and next step {#next}
 
-[Run your first check](../get-started/) · [Explore capabilities](../features/) · [View source](https://github.com/Kevin-wenyu/kbdiag)
+Each field card states node, build, permissions and fault coverage. A primary injection does not validate a standby; `L1/L2_only` and `not_run` remain visible. The frozen shell line is separate from the Go v2 tool.
+
+[Run your first check]({{< relref "/docs/get-started" >}})

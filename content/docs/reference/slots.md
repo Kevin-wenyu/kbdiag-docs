@@ -1,20 +1,86 @@
 ---
-title: "slots: replication slots"
-description: "List replication slots: who consumes them, how much WAL they keep, and whether they hold back vacuum."
-weight: 70
+title: "slots: diagnostic field card"
+description: "List slots or inspect one consumer: retained WAL, xmin and catalog_xmin. The scope is the connected instance."
+weight: 150
 ---
+
+> Historical evidence retains original command names, operation IDs, PIDs and counters. Old routes inside captures are not current recipes; use section 2. JSON operation IDs remain compatible. Renaming a page does not upgrade untested branches to passed.
+
+## 1. When to run (scope & boundaries)
+
+List slots or inspect one consumer: retained WAL, xmin and catalog_xmin. The scope is the connected instance.
+
+## 2. Common recipes
+
+```bash
+kbdiag slots
+kbdiag slots repmgr_slot_2
+kbdiag slots --json
+```
+
+## 3. SQL executed & production impact
+
+Reads replication slots and consumer/activity evidence. Inactive slots may retain WAL even with no consumer; xmin can hold back vacuum. Never drops slots. Single-slot drill-down depth remains subject to the Batch C acceptance gate.
+
+## 4. Reading the output & dual-version validation matrix
+
+Confirm the database shown in output first, then review local role, upstream/downstream states, synchronous candidate count, LSN gaps and slots. Lag is descriptive, without a universal failure threshold. `not_applicable` means a probe does not apply to this role, not that collection failed.
+
+| Node | Validation | Exact build / tested scope |
+|---|---|---|
+| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; S5 real inactive-slot injection WARN/1; cleanup restored. Single-slot deep drill-down acceptance remains Batch C. |
+| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; Prior slot-list smoke retained; no new standby slot fault or logical catalog_xmin injection. |
+| KES V9 primary | `passed` | `KingbaseES V009R002C016`; S5 real inactive-slot injection WARN/1; cleanup restored. Single-slot deep drill-down acceptance remains Batch C. |
+| KES V9 standby | `passed` | `KingbaseES V009R002C016`; Prior slot-list smoke retained; no new standby slot fault or logical catalog_xmin injection. |
+
+
+### 4.1 Real captures
+
+These are sanitized November 29 lab captures from baseline `ca116f2` (including `a5ecce8` and `8ffcefb`). Only this domain's captures are listed; another command or a primary injection is not credited to this node. Uncaptured branches remain not_run / L1/L2_only.
+
+**V8 live excerpt** — `v8/s5-slots.txt`, code `a5ecce8`.
+
+```text
+[OVERVIEW]
+  WARN | slots
+  primary | system@local endpoint=/tmp/.s.KINGBASE.54321 | 2026-11-29T15:34:38Z
+[FINDINGS]
+  WARN slot.inactive: replication slot kbdiag_w2_slot is inactive, retaining no WAL
+[SLOTS]
+  2
+  name            type      active          retained  xmin  xmin age  restart_lsn
+  kbdiag_w2_slot  physical  no              -         -     -         -
+  repmgr_slot_2   physical  yes (pid 1793)  0 bytes   1674  0         0/9943728
+```
+
+**V9 live excerpt** — `v9/s5-slots.txt`, code `8ffcefb`.
+
+```text
+[OVERVIEW]
+  WARN | slots
+  primary | system@local endpoint=/tmp/.s.KINGBASE.54321 | 2026-11-29T15:32:19Z
+[FINDINGS]
+  WARN slot.inactive: replication slot kbdiag_w2_slot is inactive, retaining no WAL
+[SLOTS]
+  2
+  name            type      active          retained  xmin  xmin age  restart_lsn
+  kbdiag_w2_slot  physical  no              -         -     -         -
+  repmgr_slot_2   physical  yes (pid 2348)  0 bytes   1696  0         10/3B463F20
+```
+
+### Historical supplement: slots
 
 Captured on 2026-09-27 (UTC+08) on a local KingbaseES V008R006C009B0014 primary and standby, database `test`, using `~/kbdiag` built from Go source commit `93bf65d` (static linux/amd64 binary). This is lab evidence, not production validation. The WARN example was created by a fault-injection script. It pauses the standby's WAL receiver (SIGSTOP), so after `wal_sender_timeout` (30 seconds here) the primary's slot turns inactive, as it does when a standby dies. Values belong to this capture only.
 
-## Usage
+### Usage
 
 ```text
 kbdiag slots [--json]
 ```
 
-No options of its own. Connection options are the same as for [`sessions`]({{< relref "/docs/reference/sessions" >}}).
+No options of its own. Connection options are the same as for [`session`]({{< relref "/docs/reference/session" >}}).
 
-## Healthy
+### Healthy
 
 ```bash
 ~/kbdiag slots
@@ -49,7 +115,7 @@ slots: 0
 EXIT_CODE=0
 ```
 
-## An inactive slot
+### An inactive slot
 
 ```bash
 ~/kbdiag slots
@@ -74,7 +140,7 @@ EXIT_CODE=1
 - A standby restarted by repmgr also makes its slot inactive for a few seconds, and that is reported too.
 - Drop the slot only when its downstream is really gone. kbdiag never drops it.
 
-## Following the verify line
+### Following the verify line
 
 The `verify` line says to run `kbdiag status` on the slot's downstream node. That is usually a standby, though a standby can have downstreams of its own. On the paused standby:
 
@@ -154,7 +220,7 @@ EXIT_CODE=0
 
 `last_msg` grew from 44 seconds to 1 minute: the receiver is stuck. status does not judge `last_msg`, because a quiet primary only sends a message every `wal_receiver_status_interval` (10 seconds by default). If the node cannot be reached at all, it is down. If `inst.upstream` has no receiver or is not `streaming`, status reports that as a WARN.
 
-## Exit codes
+### Exit codes
 
 | Code | Meaning |
 |---|---|
@@ -165,3 +231,7 @@ EXIT_CODE=0
 | 69 | Cannot connect |
 
 [Back to the manual]({{< relref "/docs/reference" >}})
+
+## 5. What to do next
+
+Verify the consumer using kbdiag repl on its node, compare kbdiag wal and kbdiag txn, and confirm retention intent with the owner.

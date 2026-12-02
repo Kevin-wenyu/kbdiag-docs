@@ -1,11 +1,12 @@
 ---
 title: "Troubleshooting scenarios"
-description: "Move from a symptom to the evidence, then confirm the outcome."
+description: "Follow lock chains and distinguish active SQL from cumulative workload."
 weight: 40
 ---
 
-Confirm you are on the right instance before following a scenario. The examples come from fault-injection scripts on a lab cluster; you do not need to reproduce them in production.
+Start with `kbdiag status` and `kbdiag check`. Check the target, coverage and node role, then follow one evidence chain.
 
-- [Long-running SQL](slow-sql/): find a statement that has been running for a while and what it waits on.
-- [Lock waits](lock-waits/): find who waits, follow the verify line to the blocker, and confirm the waits are gone.
-- [Read a real result]({{< relref "/docs/get-started/reading-results" >}}): a WARN in text and JSON, line by line.
+- [Lock waits: lock --tree → session <pid> → txn]({{< relref "/docs/scenarios/lock-waits" >}})
+- [Slow SQL: session waits → sql top → sql show --id=<int64>]({{< relref "/docs/scenarios/slow-sql" >}})
+
+Storage and horizon investigations continue through `space`, `wal archive`, `slots`, `vacuum`, `freeze` and `object table [name]`. No scenario authorizes automatic repair.

@@ -1,20 +1,16 @@
 ---
 title: "check：九域健康巡检"
 description: "一次有界只读巡检，并生成可离线分享的静态 HTML 报告。"
-weight: 195
+weight: 20
 ---
 
-> **实测基线（2026-11-29）**：V8/V9 已完成 S1–S6、S8、S9 真实注入与受控压力；S7 权限/兼容矩阵见同日独立只读验证。第 4 节按节点标明范围，主库注入不算作备库注入。摘录保留真实 PID/计数，敏感值已脱敏；时间点数据不是固定阈值。
-
----
+> 历史证据保留原始命令名、operation ID、PID 和计数；其中旧入口不是当前推荐用法。当前规范用法见第 2 节；JSON operation ID 保持兼容。没有重跑的分支不会因页面改名升级为通过。
 
 ## 1. 什么时候敲它（场景与边界）
 
 登机后用 `kbdiag check` 快速巡检九个域：connections、license、disk、replication、slots、archive、freeze、locks、txn。输出显式区分 `covered`、缺失/`missing`、`not_applicable` 和 redacted；缺数据不会被包装成健康。
 
 需要交接或留档时用 `check --html <file>` 生成静态离线报告。报告不增加 SQL 采集，也不修复问题。
-
----
 
 ## 2. 高频用法（直接复制）
 
@@ -26,15 +22,11 @@ kbdiag check --html ./patrol.html
 
 HTML 默认隐私模式会隐藏原始 SQL。输出文件使用 0600 权限、同目录临时文件和原子重命名；确认目标目录权限后再分享报告。
 
----
-
 ## 3. 背后执行的 SQL 与生产影响
 
 `check` 复用同一组有界、只读 probe，覆盖九个健康域；不会为了 HTML 再跑一遍 SQL。单项角色不适用显示 `not_applicable`，采集失败/跳过与 redacted 分别列出。命令有总预算，不遍历业务表或对象大小。
 
 HTML 完全静态：零 JavaScript、零 CDN/外部字体/网络链接；CSP 为 `default-src 'none'; style-src 'unsafe-inline'; img-src 'none'; script-src 'none'`。内容通过 Go `html/template` 转义，默认隐藏原始 SQL，文件以 0600 原子写入。
-
----
 
 ## 4. 输出怎么看与双版本验证矩阵
 
@@ -100,9 +92,7 @@ HTML 完全静态：零 JavaScript、零 CDN/外部字体/网络链接；CSP 为
   txn | ok | OK | no WARN/FAIL findings | kbdiag txn
 ```
 
-S8 的活动 SQL 用于隐私验证，本身未达到默认告警阈值；这里预期只有 slot.inactive。默认 HTML 隐藏原始 SQL，并非只遮蔽字面量。两种 HTML 均为 0600、无 script、严格 CSP；只有显式 --html-raw-sql 才显示合成标记。表级 autovacuum 禁用需运行 maint vacuum。
-
----
+S8 的活动 SQL 用于隐私验证，本身未达到默认告警阈值；这里预期只有 slot.inactive。默认 HTML 隐藏原始 SQL，并非只遮蔽字面量。两种 HTML 均为 0600、无 script、严格 CSP；只有显式 --html-raw-sql 才显示合成标记。表级 autovacuum 禁用需运行 vacuum。
 
 ## 5. 看到异常下一步做什么
 

@@ -1,6 +1,6 @@
 ---
-title: "文档"
-description: "从认识 kbdiag、第一次检查到按问题查阅命令。"
+title: "使用文档"
+description: "KES V8R6 + V9：入门、诊断与证据深钻。"
 weight: 10
 type: docs
 menus:
@@ -11,13 +11,11 @@ cascade:
   type: docs
 ---
 
-## 从这里开始
+先用 `status` 查看现场，再用 `check --html patrol.html` 生成有界巡检报告。实战卡按六组组织，覆盖 17 个规范顶层命令。
 
-- [认识 kbdiag](about/)：适合谁、在哪运行、不做什么。
-- [功能概览](features/)：每条命令回答什么问题。
-- [第一次检查](get-started/)：编译、安装、连接，理解退出码。
-- [使用手册](reference/)：全部命令、参数和输出字段。
-
-第一次使用，先跑 `status` 和 `sessions`。已经遇到具体问题，可以从功能概览选命令，或者按排查场景一步步走。
-
-[按场景排查：锁等待与长时间运行的 SQL]({{< relref "/docs/scenarios" >}})
+- [关于 kbdiag]({{< relref "/docs/about" >}})
+- [功能总览]({{< relref "/docs/features" >}})
+- [快速入门]({{< relref "/docs/get-started" >}})
+- [读懂结果]({{< relref "/docs/get-started/reading-results" >}})
+- [排查场景]({{< relref "/docs/scenarios" >}})
+- [命令实战卡]({{< relref "/docs/reference" >}})
