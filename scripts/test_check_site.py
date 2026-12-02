@@ -63,9 +63,7 @@ class SourceTests(unittest.TestCase):
                 path = root/'docs/reference'/(command+suffix)
                 path.parent.mkdir(parents=True, exist_ok=True)
                 aliases = [f'/docs/reference/{old}/' for old in module.LEGACY.get(command, ())]
-                text = '---\ntitle: '+command+'\naliases: '+json.dumps(aliases)+'\n---\n'
-                text += '\n'.join(f'## {n}. section\n' for n in range(1, 6))
-                text += '\n'.join(f'| KES {version} {role} | not_run |' for version in ('V8','V9') for role in ('primary','standby'))
+                text = '---\ntitle: '+command+'\naliases: '+json.dumps(aliases)+'\n---\n\nUsage example.\n'
                 path.write_text(text)
             (root/'docs/reference'/('_index'+suffix)).write_text('---\ntitle: Reference\n---\n')
 
@@ -110,23 +108,11 @@ class SourceTests(unittest.TestCase):
             (nested/'lock.zh.md').write_text('重复页')
         self.assertTrue(any('nested/lock' in e for e in self.inspect(mutate)[0]))
 
-    def test_missing_field_card_section(self):
-        def mutate(root):
-            path = root/'docs/reference/lock.md'
-            path.write_text(path.read_text().replace('## 3. section', '### Different heading'))
-        self.assertTrue(any('five numbered' in e for e in self.inspect(mutate)[0]))
-
     def test_missing_alias(self):
         def mutate(root):
             path = root/'docs/reference/object.zh.md'
             path.write_text(path.read_text().replace('/docs/reference/table/', '/wrong/'))
         self.assertTrue(any('missing legacy alias table' in e for e in self.inspect(mutate)[0]))
-
-    def test_missing_matrix_node(self):
-        def mutate(root):
-            path = root/'docs/reference/lock.md'
-            path.write_text(path.read_text().replace('KES V9 standby', 'KES V8 standby'))
-        self.assertTrue(any('validation matrix' in e for e in self.inspect(mutate)[0]))
 
     def test_relref_to_removed_page_rejected_even_with_alias(self):
         def mutate(root):

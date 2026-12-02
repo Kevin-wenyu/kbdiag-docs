@@ -18,4 +18,4 @@ cascade:
 - [快速入门]({{< relref "/docs/get-started" >}})
 - [读懂结果]({{< relref "/docs/get-started/reading-results" >}})
 - [排查场景]({{< relref "/docs/scenarios" >}})
-- [命令实战卡]({{< relref "/docs/reference" >}})
+- [命令手册]({{< relref "/docs/reference" >}})

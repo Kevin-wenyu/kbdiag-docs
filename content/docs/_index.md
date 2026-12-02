@@ -18,4 +18,4 @@ Use `status` for the first look and `check --html patrol.html` for a bounded hea
 - [Quick start]({{< relref "/docs/get-started" >}})
 - [Read results]({{< relref "/docs/get-started/reading-results" >}})
 - [Troubleshooting scenarios]({{< relref "/docs/scenarios" >}})
-- [Command field cards]({{< relref "/docs/reference" >}})
+- [Command reference]({{< relref "/docs/reference" >}})

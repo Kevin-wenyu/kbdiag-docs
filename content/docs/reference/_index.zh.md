@@ -1,10 +1,10 @@
 ---
-title: "命令实战卡"
-description: "17 个规范命令、六组入口，每个命令一张双语实战卡。"
+title: "命令手册"
+description: "按运维场景分组的 17 个诊断命令。"
 weight: 10
 ---
 
-锁定的显式命令树共有 **17** 个规范顶层命令（2 + 4 + 1 + 4 + 2 + 4）。每卡包含五节：场景与作用域、用法、SQL/影响、证据与矩阵、下一步。旧 URL 重定向到规范卡；隐藏 CLI 别名与稳定 JSON operation ID 不再新增侧边栏页面。
+`kbdiag` 提供 **17** 个顶层命令，按排障工作流分为六组。旧版本扁平命令路径仍作为兼容别名保留。
 
 ## 总入口 {#group-0}
 
@@ -53,8 +53,8 @@ weight: 10
 | [`cluster`]({{< relref "/docs/reference/cluster" >}}) | 外部 repmgr 拓扑；默认连接 esrep |
 | [`server`]({{< relref "/docs/reference/server" >}}) | 实例摘要；server params；server license |
 
-## 连接与证据
+## 连接参数与退出码
 
-用 `--host`、`-p`、`-d`、`-U` 选择目标，密码来自 PGPASSWORD 或 ~/.pgpass。`--json` 提供稳定结构化证据；`--debug` 提供 probe 元数据，不含绑定值或凭据。退出码：0 OK、1 WARN、2 FAIL、3 UNKNOWN、64 用法错误、69 连接失败。
+使用 `-h`/`--host`、`-p`、`-d`、`-U` 指定目标实例（密码来自 `PGPASSWORD` 或 `~/.pgpass`），查看帮助请用 `--help`。`--json` 输出结构化 JSON 结果。
 
-历史真实采集保留原始 CLI 名称与计数，当前用法统一使用规范树。各节点矩阵区分 smoke、真实故障注入与未测边界，页面改名不等于重新实测。
+退出码：`0` OK、`1` WARN、`2` FAIL、`3` UNKNOWN、`64` 用法错误、`69` 连接失败。
