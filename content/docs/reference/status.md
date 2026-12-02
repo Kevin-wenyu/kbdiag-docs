@@ -1,6 +1,6 @@
 ---
 title: "status: first-glance instance overview"
-description: "Quickly inspect role, replication, uptime, connections, database sizes and local disk."
+description: "Quickly inspect role, mode, replication, activity, license, connections, database summary and local disk."
 weight: 10
 ---
 
@@ -8,114 +8,94 @@ weight: 10
 
 ## 1. When to run (scope & boundaries)
 
-Run `kbdiag status` after connecting to check full version/mode, primary/standby role, replication summary, uptime, ordinary-user connection headroom, database sizes and local data-directory disk. It is a first-glance overview, not a lock tree, transaction or archive deep dive.
+Run `kbdiag status` after connecting to get a single-screen operational overview: full version, `database_mode`, primary/standby role, uptime, ordinary-user connection headroom, session activity summary (`active` / `waiting` / `idle-in-txn`, excluding background `Activity` loops), license validity, replication status/lag, database total summary and local data-directory disk. It is a first-glance triage entry, not a lock tree, transaction or per-database storage breakdown.
 
-It judges two conditions: inability of ordinary users to connect is `inst.connections` FAIL; a standby not receiving WAL is `inst.upstream` WARN. On a primary, upstream is `not_applicable`. A remote connection cannot read local disk, so disk is `not_applicable`, not evidence of healthy capacity.
+Health checks in `status` cover:
+- **Connections (`inst.connections`)**: ordinary users can no longer connect → `FAIL`
+- **Replication (`inst.upstream`, `repl.replay`)**: standby has no WAL receiver, receiver not streaming, last message older than `wal_receiver_timeout`, or WAL replay paused → `WARN` (on primary, `inst.upstream` and `repl.replay` are `not_applicable`)
+- **Local disk (`inst.disk`)**: data-directory filesystem usage `>= 90%` → `WARN`, `>= 95%` → `FAIL`; on a remote connection local disk is `not_applicable` and explicitly flagged in `[COVERAGE]` as uninspected
+- **License (`license.info`)**: `<= 30` days remaining → `WARN` (`license.expiring`), expired → `FAIL` (`license.expired`)
+- **Session visibility (`wait.summary`)**: privilege-masked rows trigger `[REDACTED]` and `UNKNOWN` (never fake `OK`)
 
 ## 2. Common recipes
 
 ```bash
 kbdiag status
 kbdiag status --json
-kbdiag --host 127.0.0.1 -U monitor status
+kbdiag -h 10.10.10.22 -p 54321 -U system status
+kbdiag status --help
 ```
 
-A local Unix socket or a connection known to target the intended node can read local disk. With a proxy or port forward, verify the actual endpoint even if the host appears to be localhost.
+`-h` is the shorthand for `--host` (matching `ksql`/`psql`); use `--help` for command help. A local Unix socket can inspect host disk; a remote TCP or loopback connection reports `data_disk: unavailable (remote connection)` under `[COVERAGE]` so uninspected disk is never mistaken for healthy capacity.
 
 ## 3. SQL executed & production impact
 
-Reads instance identity, upstream/downstream replication state, database connections/sizes and available local disk information. Collection is read-only over one connection; it does not scan application tables, switch roles or repair issues. A remote connection does not pretend that server paths provide local statfs results.
-
-Exhausted ordinary-user connections raise FAIL. A standby with no receiver, a non-streaming receiver, or a last message older than `wal_receiver_timeout` raises WARN. Other missing or privilege-masked data keeps its UNKNOWN/missing semantics.
+Reads instance identity (`inst.info`), database total/largest size (`inst.databases`), replication streams and lag (`repl.downstreams` / `inst.upstream` / `repl.replay`), license validity (`license.info`), grouped session wait summary (`wait.summary`), and local `statfs` when connected over Unix socket. Collection is read-only over a single connection with `lock_timeout`; it never scans application tables, runs `EXPLAIN`, or mutates cluster state.
 
 ## 4. Reading the output & dual-version validation matrix
 
-Confirm version, `database_mode`, role and endpoint first. Then review connection headroom, replication, uptime, database sizes and free disk. `OK` only means these two rules did not fire; it does not certify locks, transactions or archiving.
+Confirm the header (`version`, `role`, `database_mode`, `user@location`, `endpoint`) and any `[COVERAGE]`, `[REDACTED]` or `[FINDINGS]` blocks at the top first, then scan `[INSTANCE]`, `[REPLICATION]` and `[STORAGE]`. Full database lists belong in `kbdiag space`.
 
-| Node | Validation | Exact build / tested scope |
+| Node / Scenario | Validation | Exact build / tested scope |
 |---|---|---|
-| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014`; S9: four paced clients for 28 s; status OK/0 during load and after cleanup. Connection exhaustion and receiver loss were not injected. |
-| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014`; Final clean status/check OK/0; prior smoke retained. Standby overload and receiver-loss injections not run. |
-| KES V9 primary | `passed` | `KingbaseES V009R002C016`; S9: four paced clients for 28 s; status OK/0 during load and after cleanup. Connection exhaustion and receiver loss were not injected. |
-| KES V9 standby | `passed` | `KingbaseES V009R002C016`; Final clean status/check OK/0; prior smoke retained. Standby overload and receiver-loss injections not run. |
-| Remote disk probe | `not_applicable` | Cannot read the target host’s local statfs. |
-
+| KES V8 primary | `passed` | `KingbaseES V008R006C009B0014` (`a73abfd`): 80-column `[INSTANCE]` / `[REPLICATION]` / `[STORAGE]`, `oracle` mode, `82d remaining`, `replay_lag`, `0 active` idle check |
+| KES V8 standby | `passed` | `KingbaseES V008R006C009B0014` (`a73abfd`): local `OK/0` with `upstream`/`replay`, `0 active` idle check |
+| KES V9 primary (`system` & `kbdiag_ro`) | `passed` | `KingbaseES V009R002C016` (`a73abfd`): `system` `OK/0` (background `WalSenderMain` excluded); `kbdiag_ro` exit `3` (`UNKNOWN`) with `[REDACTED]` for `wait.summary.*` |
+| KES V9 standby (local & `-h` remote) | `passed` | `KingbaseES V009R002C016` (`a73abfd`): local `OK/0` with `upstream`/`replay`; remote via `-h 10.10.10.22 -p 54321` surfaces `[COVERAGE] inst.disk: not_applicable (...; local disk was not inspected)` |
+| Disk `>=90%/95%`, license expiry, replay pause, connection exhaustion | `L1/L2_only` | Covered by unit/scenario tests (`TestStatusDiskThresholds`, `TestStatusVitalSignals`); not fault-injected on 2c4g VMs |
 
 ### 4.1 Real output examples and evidence scope
 
-Sources are clean captures under local `/tmp/kbdiag-live-examples/v8/` and `v9/`, cross-checked with JSON and exit codes. Integrated code baseline: `ca116f2` (contains `a5ecce8` and `8ffcefb`). Excerpts select relevant sections; values are not invented and untested fault branches are not marked passed.
+All excerpts below are exact 80-column live captures from commit `a73abfd` (`go vet ./... && go test ./...`: 1021 passed across 8 packages).
 
-**V8 live excerpt** — `v8/s9-status.txt`, code `a5ecce8`.
-
-```text
-[OVERVIEW]
-  OK | status
-  KingbaseES V008R006C009B0014 | primary | system@local endpoint=/tmp/.s.KINGBASE.54321 | 2026-11-29T15:34:58Z
-[FINDINGS]
-  No WARN/FAIL findings in collected evidence; check probe coverage below.
-[INST.INFO]
-  version         V008R006C009B0014
-  data_directory  /data/kingbase/data
-  port            54321
-  start_time      2026-11-29 09:11:14  (up 6h 23m)
-  connections     5 / 97  (max_connections 100 - superuser_reserved 3)
-[INST.DOWNSTREAMS]
-  1
-  name   address      state      sync
-  node2  <lab-ip>  streaming  async
-[INST.UPSTREAM]
-  not_applicable  (primary)
-[INST.DATABASES]
-  4, total 59 MB
-  test      15 MB
-  esrep     15 MB
-  kingbase  15 MB
-  security  14 MB
-[INST.DISK  (FILESYSTEM OF DATA_DIRECTORY)]
-  used  7743 MB / 128 GB  (6%)
-  free   120 GB
-...
-```
-
-**V9 live excerpt** — `v9/s9-status.txt`, code `8ffcefb`.
+**V8 primary (local Unix socket)** — `kes8-node1`, `system`:
 
 ```text
-[OVERVIEW]
-  OK | status
-  KingbaseES V009R002C016 | primary | system@local endpoint=/tmp/.s.KINGBASE.54321 | 2026-11-29T15:40:44Z
-[FINDINGS]
-  No WARN/FAIL findings in collected evidence; check probe coverage below.
-[INST.INFO]
-  version         V009R002C016
-  data_directory  /data/kingbase/data
-  port            54321
-  start_time      2026-11-29 09:11:19  (up 6h 29m)
-  connections     6 / 97  (max_connections 100 - superuser_reserved 3)
-[INST.DOWNSTREAMS]
-  1
-  name   address      state      sync
-  node2  <lab-ip>  streaming  async
-[INST.UPSTREAM]
-  not_applicable  (primary)
-[INST.DATABASES]
-  5, total 26 GB
-  oneta_demo  26 GB
-  test        17 MB
-  esrep       17 MB
-  kingbase    16 MB
-  security    16 MB
-[INST.DISK  (FILESYSTEM OF DATA_DIRECTORY)]
-  used  31 GB / 128 GB  (24%)
-...
+status  OK  (KingbaseES V008R006C009B0014, primary, oracle, system@local,
+    endpoint=/tmp/.s.KINGBASE.54321, 2026-12-02T08:46:49Z)
+[INSTANCE]
+  uptime       2d 23h  (since 2026-11-29 09:11:14)
+  data_dir     /data/kingbase/data  (port 54321)
+  connections  1 / 97  (max 100, reserved 3)
+  activity     0 active, 0 waiting, 0 idle-in-txn
+  license      82d remaining
+[REPLICATION]
+  downstreams  1
+  name   address      state      sync   replay_lag
+  node2  10.10.10.12  streaming  async  0 bytes
+[STORAGE]
+  databases    4, total 60 MB  (largest: test 16 MB)
+  data_disk    7744 MB / 128 GB used (6%), 120 GB free
 ```
 
-The lab used 2c4g VMs and four paced clients for 28 seconds. No disk filling, connection saturation, large lock storm, long soak, live wraparound or expiry fault was attempted. These paths remain not_run or L1/L2_only; system-account injection does not replace the separate S7 permission matrix.
+**V9 standby (remote via `-h`)** — `kes9-node1` -> `10.10.10.22:54321`, `system`:
+
+```text
+status  OK  (KingbaseES V009R002C016, standby, oracle, system@remote,
+    endpoint=10.10.10.22:54321, 2026-12-02T08:46:49Z)
+[COVERAGE]
+  inst.disk: not_applicable (remote connection; local disk was not inspected)
+[INSTANCE]
+  uptime       2d 23h  (since 2026-11-29 09:11:24)
+  data_dir     /data/kingbase/data  (port 54321)
+  connections  1 / 97  (max 100, reserved 3)
+  activity     0 active, 0 waiting, 0 idle-in-txn
+  license      172d remaining
+[REPLICATION]
+  upstream     streaming from 10.10.10.21:54321 (slot repmgr_slot_2, msg 22s
+    ago)
+  replay       active, lag 0 bytes
+  downstreams  0
+[STORAGE]
+  databases    5, total 26 GB  (largest: oneta_demo 26 GB)
+  data_disk    unavailable (remote connection)
+```
 
 ## 5. What to do next
 
 | Signal | Next step |
 |---|---|
-| Connections exhausted/ordinary users cannot connect | Check limits and session sources, then use `kbdiag session` to find consumers |
-| Standby is not receiving WAL | `kbdiag repl` to inspect receiver, state and last message |
-| Disk space is low | `kbdiag space` to inspect filesystems for data, WAL and tablespaces |
-| Database/replication summary looks unusual | Drill into `kbdiag repl` and `kbdiag wal` |
+| Connections exhausted / high `activity` | Run `kbdiag session` to see consumers, blockers and wait states |
+| Standby receiver missing, stuck or replay paused | Run `kbdiag repl` on the standby and `kbdiag slots` on the primary |
+| Disk space is low (`>= 90%`) | Run `kbdiag space` and `kbdiag wal` to inspect disk, WAL and tablespaces |
+| License expiring (`<= 30d`) or expired | Run `kbdiag server license` for full license metadata |
