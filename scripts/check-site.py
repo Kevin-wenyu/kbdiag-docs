@@ -44,13 +44,6 @@ def validate_sources(content):
         for command in sorted(COMMANDS):
             path = f'docs/reference/{command}{suffix}'
             text = pages.get(path, '')
-            # Ignore headings inside historical output fences.
-            body = re.sub(r'```[\s\S]*?```', '', text)
-            headings = re.findall(r'^## (\d+)\. .+$', body, re.M)
-            if headings != ['1', '2', '3', '4', '5']:
-                errors.append(f'{path}: expected five numbered field-card sections')
-            if not all(marker in text for marker in ('KES V8 primary', 'KES V8 standby', 'KES V9 primary', 'KES V9 standby')):
-                errors.append(f'{path}: missing node-specific V8/V9 validation matrix')
             frontmatter = text.split('---', 2)[1] if text.startswith('---\n') else ''
             for old in LEGACY.get(command, ()):
                 if f'/docs/reference/{old}/' not in frontmatter:

@@ -1,10 +1,10 @@
 ---
-title: "Command field cards"
-description: "17 canonical commands, six groups, one bilingual field card per command."
+title: "Command reference"
+description: "17 commands organized into six operational groups."
 weight: 10
 ---
 
-The locked explicit tree contains **17** canonical top-level commands (2 + 4 + 1 + 4 + 2 + 4). Each card has five sections: scope, recipes, SQL/impact, evidence/matrix, and next steps. Legacy URLs redirect to these cards; hidden CLI aliases and stable JSON operation IDs do not create extra sidebar pages.
+`kbdiag` provides **17** top-level commands grouped by operational workflow. Legacy command paths remain supported as hidden aliases without changing JSON compatibility.
 
 ## Entry points {#group-0}
 
@@ -53,8 +53,8 @@ The locked explicit tree contains **17** canonical top-level commands (2 + 4 + 1
 | [`cluster`]({{< relref "/docs/reference/cluster" >}}) | External repmgr topology; defaults to esrep |
 | [`server`]({{< relref "/docs/reference/server" >}}) | Server summary; server params; server license |
 
-## Connection and evidence
+## Connection and exit codes
 
-Use `--host`, `-p`, `-d` and `-U` for the target; password via PGPASSWORD or ~/.pgpass. `--json` provides stable structured evidence; `--debug` provides probe metadata without bound values or credentials. Exit codes: 0 OK, 1 WARN, 2 FAIL, 3 UNKNOWN, 64 usage, 69 connection failure.
+Use `-h`/`--host`, `-p`, `-d` and `-U` to specify the target instance (password via `PGPASSWORD` or `~/.pgpass`); use `--help` for command usage. `--json` emits machine-readable output.
 
-Historical real captures retain their original CLI names and counters. Current recipes use the canonical tree. Node-specific matrices distinguish smoke, real fault injection and untested boundaries; a renamed card is not a new test run.
+Exit codes: `0` OK, `1` WARN, `2` FAIL, `3` UNKNOWN, `64` usage error, `69` connection failure.

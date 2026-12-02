@@ -18,7 +18,7 @@ On the host, use your approved OS account and `chmod +x ~/kbdiag`. Run `~/kbdiag
 
 ## 2. Connect {#connection}
 
-Defaults: `--host /tmp`, `-p 54321`, `-d test`, `-U system`; the socket is `/tmp/.s.KINGBASE.54321`. Use `--host <hostname>` for TCP. Passwords come from PGPASSWORD or ~/.pgpass; keep them out of command examples and shared output. `--timeout` bounds each query and `--total-timeout` bounds the whole operation, including connection.
+Defaults: `-h /tmp`, `-p 54321`, `-d test`, `-U system` (Unix socket `/tmp/.s.KINGBASE.54321`). Use `-h <hostname>` for TCP connections, and `--help` for command help. Passwords are read from `PGPASSWORD` or `~/.pgpass`. `--timeout` bounds each query and `--total-timeout` bounds the whole command.
 
 Use an approved monitoring account. `sys_monitor` can reveal fields hidden from ordinary users; a missing privilege is reported, not silently treated as empty. TCP cannot provide local database-host filesystem measurements.
 
@@ -32,7 +32,7 @@ echo $?
 ~/kbdiag lock --tree
 ~/kbdiag sql top
 ```
-The HTML report reuses the same collected facts, omits raw SQL by default and writes atomically with mode 0600. Review it before sharing. The report begins with a simplified command/verdict header or `[OVERVIEW]`, followed by evidence and `[NEXT]`; exact layout depends on the command. See the output guide for a clearly labeled schematic and preserved real captures.
+The HTML report omits raw SQL by default and writes atomically with `0600` permissions. Review it before sharing. See [Read results]({{< relref "/docs/get-started/reading-results" >}}) for output format and exit code details.
 
 ## 4. Read exit codes {#exit-codes}
 

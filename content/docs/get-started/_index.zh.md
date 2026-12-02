@@ -18,7 +18,7 @@ scp kbdiag kingbase@db-host:~/kbdiag
 
 ## 2. 连接 {#connection}
 
-默认参数为 `--host /tmp`、`-p 54321`、`-d test`、`-U system`，socket 为 `/tmp/.s.KINGBASE.54321`。TCP 使用 `--host <hostname>`。密码来自 PGPASSWORD 或 ~/.pgpass，不要写进示例和共享输出。`--timeout` 限制单次查询，`--total-timeout` 限制包含连接在内的整个执行。
+默认参数为 `-h /tmp`、`-p 54321`、`-d test`、`-U system`（本地 socket 为 `/tmp/.s.KINGBASE.54321`）。远程 TCP 连接使用 `-h <hostname>`，查看帮助请用 `--help`。密码从 `PGPASSWORD` 或 `~/.pgpass` 读取。`--timeout` 限制单条 SQL 超时，`--total-timeout` 限制整个命令的总超时。
 
 使用已获准的监控账号。`sys_monitor` 能解除普通账号不可见的字段；权限不足会明确报告，不会默认为空。TCP 连接不能提供数据库主机本地文件系统测量。
 
@@ -32,7 +32,7 @@ echo $?
 ~/kbdiag lock --tree
 ~/kbdiag sql top
 ```
-HTML 报告复用同一次采集事实，默认不含原始 SQL，以 0600 权限原子写入，分享前请审阅。报告以简化的命令/结论首行或 `[OVERVIEW]` 开始，随后是证据与 `[NEXT]`；具体布局随命令而异。输出指南提供明确标注的结构示意与保留的真实采集。
+HTML 报告默认不保存原始业务 SQL，并以 `0600` 权限原子写入，分享前建议先核对内容。详细输出结构见 [读懂输出]({{< relref "/docs/get-started/reading-results" >}})。
 
 ## 4. 读退出码 {#exit-codes}
 
