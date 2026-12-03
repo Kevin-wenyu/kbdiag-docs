@@ -1,24 +1,37 @@
 ---
-title: "txn"
+title: "txn: open transactions, 2PC and XID horizons"
+linkTitle: "txn"
 description: "Inspect open transactions, prepared 2PC transactions, and oldest xmin/xid vacuum horizon holders."
 weight: 50
 ---
 
-Identify long-running transactions, unfinished two-phase commits (`2PC`), and the session, 2PC, or replication slot holding back the vacuum horizon.
+Identify long-running transactions, unfinished two-phase commits (`2PC`), and the session, `2PC`, or replication slot holding back the vacuum horizon. Read-only: never commits, rolls back, or cancels transactions.
 
 ## Usage
 
 ```bash
 kbdiag txn                              # open txns, 2PCs, and oldest horizon holder
 kbdiag txn --xact-warn 600 --prepared-warn 600
-kbdiag txn --limit 20                   # display cap (--limit 0 for all; rules judge all)
-kbdiag txn --json                       # raw 64-bit XIDs and unescaped 2PC GIDs
+kbdiag txn --limit 20                   # display cap (0 for all; rules judge all)
+kbdiag txn --json                       # raw 64-bit XIDs and raw 2PC GIDs
 ```
 
-- `--xact-warn` (default `300`) and `--prepared-warn` (default `900`) control `WARN` age thresholds in seconds.
-- On a standby, primary prepared transactions cannot be seen and appear as `not_applicable`; run `kbdiag txn` on the primary to check `2PC`.
+## Key Options
 
-## Example output
+| Option | Effect |
+|---|---|
+| `--xact-warn <sec>` | WARN age threshold for open transactions (default `300`s) |
+| `--prepared-warn <sec>` | WARN age threshold for prepared `2PC` transactions (default `900`s) |
+| `--limit <N>` | Max open-transaction rows rendered (`0` unlimited; prepared `2PC` rows remain unlimited and verdict evaluates all rows) |
+| `--json` | Emit structured JSON (`session.activity`, `txn.prepared`, `slot.list`, raw GIDs and XIDs) |
+
+## Verdict & Reading Output
+
+- **`WARN` (`exit=1`)**: `txn.long` (open transaction age `>= --xact-warn`, default `300`s) or `txn.prepared` (`2PC` age `>= --prepared-warn`, default `900`s).
+- **`UNKNOWN` (`exit=3`)**: `session.activity` unavailable/masked or primary `txn.prepared` probe failed.
+- **Horizon & standby rules**: `[OVERVIEW]` compares `backend_xid`, `backend_xmin`, `2PC` XIDs, and slot `xmin` together (tie-breaking in favor of actual transaction writers over snapshot retainers). On standbys, `txn.prepared` reports `not_applicable`; check `2PC` on the primary. Never commit or roll back a prepared `2PC` without checking its coordinator first.
+
+## Example (KES V9 Primary, `--xact-warn 1 --prepared-warn 1`, `COLUMNS=80`)
 
 ```text
 txn  WARN  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
@@ -59,13 +72,8 @@ txn  WARN  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
   - check 2PC coordinator before commit/rollback: kbdiag txn --json
 ```
 
-- **`[OVERVIEW]`** compares session `xid`/`xmin`, `2PC` XIDs, and replication slot horizons together, breaking equal-horizon ties in favor of actual transaction owners (`backend_xid`) ahead of snapshot-only retainers (`backend_xmin`).
-- **2PC safety**: never commit or roll back an unfinished prepared transaction without verifying its coordinator outcome; use `kbdiag txn --json` if a GID contains control characters.
+## Related Commands
 
-## Alerts & next steps
-
-| Condition | Level | Next step |
-|---|---|---|
-| Open transaction `>= 300s` (`--xact-warn`) | `WARN` | `kbdiag session <pid>` |
-| Prepared 2PC `>= 900s` (`--prepared-warn`) | `WARN` | Verify 2PC coordinator + `kbdiag txn --json` |
-| Oldest horizon held by a slot (`slot ... xmin`) | Info | `kbdiag slots` |
+- [`kbdiag session`]({{< relref "/docs/reference/session" >}}) — inspect a long transaction PID's current SQL and held locks
+- [`kbdiag slots`]({{< relref "/docs/reference/slots" >}}) — inspect replication slots retaining `xmin` or `catalog_xmin`
+- [`kbdiag vacuum`]({{< relref "/docs/reference/vacuum" >}}) / [`kbdiag freeze`]({{< relref "/docs/reference/freeze" >}}) — measure dead-tuple accumulation and XID age impact

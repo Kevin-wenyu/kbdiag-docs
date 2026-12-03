@@ -1,31 +1,30 @@
 ---
 title: "排查慢 SQL"
 description: "区分瞬时等待、累计计数与实时查询身份。"
-weight: 10
+weight: 20
 ---
 
 ## 区分此刻与累计
 
-`session waits` 描述当前等待，`session` 找到活动 PID。`sql top` 排名来自累计负载，不证明语句此刻正在变慢；下结论前核对重置窗口、调用量和 mean/max/total。
+`session waits` 反映此刻的等待分布，`session` 定位当前活跃 PID。`sql top` 基于 `sys_stat_statements` 统计重置以来的累计开销排序，不代表该语句此刻正在执行；判读时需结合调用次数、`mean`、`max` 与 `total`。
 
 ```bash
 kbdiag session waits
 kbdiag session
 kbdiag sql top --by=time
 kbdiag sql top --by=calls --sql-db=test --sql-user=system
-kbdiag sql show --id=-7832994552598117597 --sql-db=test --sql-user=system
-kbdiag session 35128
+kbdiag sql show --id=<signed-int64> --sql-db=test --sql-user=system
+kbdiag session <pid>
 ```
-上述 queryid 和 PID 来自 11 月 29 日 V9 示例，不是跨环境通用标识。queryid 为带符号 int64，可为负数，使用 `--id=<negative>` 避免解析歧义。`--sql-db`、`--sql-user` 过滤统计，`-d`、`-U` 选择连接。
+
+`queryid` 是有符号 64 位整数（可为负数），传负数时需用 `--id=<负数>` 或 `-- <负数>`。`--sql-db`、`--sql-user` 筛选统计归属，`-d`、`-U` 控制诊断连接。
 
 ## 核对身份与能力
 
-保留 `(dbid, userid, queryid)`，同一 queryid 在不同用户/库之间不能合并。V9 实采通过 activity queryid 关联到实时 PID 35128；V8 缺少该能力，明确显示 unavailable。能力缺失不等于没有活动会话，SQL 文本相同也不等于身份匹配。
+不同 `(dbid, userid)` 下的相同 `queryid` 独立统计，绝不混并。在 KES V9 上 `sql show` 可通过 `sys_stat_activity.queryid` 直接关联活跃会话 PID；在缺少活动 `queryid` 列的内核（如 KES V8R6）上会明确标记 `unavailable` 并返回 `UNKNOWN`，不因文本相似做模糊匹配，也不误报“零活跃”。
 
 ## 沿瓶颈深钻
 
-Lock 等待继续用 `lock --tree`，长维护阶段看 `progress`；临时块/I/O 计数结合负载与存储证据解释。语句统计缺失或关闭表示 UNKNOWN/unavailable，不能解释为健康的空负载。S6 实验曾临时开启统计并恢复，诊断命令本身不启用扩展或 tracking。
+命中 `Lock` 等待转向 `lock --tree`，长维护阶段查看 `progress`，临时文件或 I/O 偏高时结合 `space` 与 `wal` 判断。统计扩展缺失或 `track=none` 且无历史残留行时会报告 `UNKNOWN`/skipped（若此前残留记录仍可读则返回 `OK` 并注明 `track=none`）；诊断工具绝不会自动修改配置或执行在线 `EXPLAIN`。
 
-kbdiag 不自动执行 EXPLAIN。请在获准环境人工获取计划，与应用负责人共同决定变更。
-
-[SQL 采集与矩阵]({{< relref "/docs/reference/sql" >}}) · [会话详情]({{< relref "/docs/reference/session" >}})
+[SQL 负载参考]({{< relref "/docs/reference/sql" >}}) · [会话诊断参考]({{< relref "/docs/reference/session" >}})

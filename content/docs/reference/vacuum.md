@@ -1,5 +1,6 @@
 ---
 title: "vacuum: dead tuples and autovacuum"
+linkTitle: "vacuum"
 description: "Check dead tuples, autovacuum thresholds, running vacuums, and global switches in the current database."
 weight: 100
 aliases: ["/docs/reference/maint/"]
@@ -28,7 +29,7 @@ kbdiag vacuum --json
 ## Verdict & Reading Output
 
 - **`WARN` (`exit=1`)**: `vacuum.disabled` (`autovacuum` or `track_counts` is off) or `vacuum.table_disabled` (table exceeded `threshold + scale_factor * reltuples` with `autovacuum_enabled=off`).
-- **`UNKNOWN` (`exit=3`)**: settings failed/skipped (including on standby) or `track_counts=off` skipped table stats.
+- **`UNKNOWN` (`exit=3`)**: `vacuum.settings` / `vacuum.progress` failed/skipped (including standby settings errors) or `track_counts=off` skipped table stats.
 - **`OK` (`exit=0`)**: switches are on and no disabled table exceeds threshold; `due=yes` with `autovacuum=on` is normal queue behavior, not a fault. On standbys, table stats and running vacuums are `not_applicable`.
 
 ## Example (KES V9 Primary, `COLUMNS=80`)
@@ -64,6 +65,6 @@ vacuum  WARN  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321, db=test,
 
 ## Related Commands
 
-- `kbdiag freeze` — XID / multixact age and wraparound headroom
-- `kbdiag txn` — oldest transaction holding back dead-tuple cleanup
-- `kbdiag slots` — replication slots retaining old `xmin`
+- [`kbdiag freeze`]({{< relref "/docs/reference/freeze" >}}) — XID / multixact age and wraparound headroom
+- [`kbdiag txn`]({{< relref "/docs/reference/txn" >}}) — oldest transaction holding back dead-tuple cleanup
+- [`kbdiag slots`]({{< relref "/docs/reference/slots" >}}) — replication slots retaining old `xmin`

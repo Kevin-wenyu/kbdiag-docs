@@ -1,5 +1,6 @@
 ---
 title: "freeze: XID and multixact wraparound age"
+linkTitle: "freeze"
 description: "Compare instance-wide database XID/MXID ages against freeze limits and list the oldest relations in the current database."
 weight: 110
 ---
@@ -28,10 +29,10 @@ kbdiag freeze --json
 
 - **`FAIL` (`exit=2`)**: On 32-bit XID kernels (e.g. KES V8), database XID/MXID age reached the hard stop limit (`2146483647` / `2147483547`). Writes fail and single-user maintenance may be required.
 - **`WARN` (`exit=1`)**: Database age exceeded `autovacuum_freeze_max_age` or `autovacuum_multixact_freeze_max_age`; anti-wraparound autovacuum is due or blocked.
-- **`UNKNOWN` (`exit=3`)**: Limits or database probes failed (`freeze.databases` / `freeze.limits`).
+- **`UNKNOWN` (`exit=3`)**: Limits, databases, or tables probes incomplete/failed (`freeze.limits`, `freeze.databases`, or `freeze.tables`).
 - **64-bit XID note**: On KES V9 64-bit XID servers, kbdiag detects `xid` width cleanly and skips the PG12 32-bit stop limit (`xid stop limit: 64-bit xid`).
 
-## Example (KES V9 Primary, `COLUMNS=80`)
+## Example (KES V9 Primary, excerpt, `COLUMNS=80`)
 
 ```text
 freeze  OK  (KingbaseES V009R002C016, primary, system@local,
@@ -62,6 +63,6 @@ freeze  OK  (KingbaseES V009R002C016, primary, system@local,
 
 ## Related Commands
 
-- `kbdiag vacuum` — dead tuples and autovacuum blockers in the current database
-- `kbdiag txn` — oldest running transaction or 2PC holding back freeze horizon
-- `kbdiag slots` — inactive replication slots retaining `xmin`
+- [`kbdiag vacuum`]({{< relref "/docs/reference/vacuum" >}}) — dead tuples and autovacuum blockers in the current database
+- [`kbdiag txn`]({{< relref "/docs/reference/txn" >}}) — oldest running transaction or 2PC holding back freeze horizon
+- [`kbdiag slots`]({{< relref "/docs/reference/slots" >}}) — inactive replication slots retaining `xmin`

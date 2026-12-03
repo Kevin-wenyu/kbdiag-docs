@@ -1,5 +1,6 @@
 ---
-title: "sql"
+title: "sql：累计负载排行与 queryid 画像"
+linkTitle: "sql"
 description: "按累计消耗排序 SQL，并按有符号 queryid 钻取画像与活跃会话。"
 weight: 70
 aliases: ["/docs/reference/top/"]
@@ -7,20 +8,32 @@ aliases: ["/docs/reference/top/"]
 
 基于 `sys_stat_statements` 定位累计开销最高的语句（`sql` / `sql top`），再用有符号 64 位 `queryid` 钻取累计画像并关联当前活跃会话（`sql show`）。全程只读，**绝不在线执行 `EXPLAIN`**。
 
-## 常用命令
+## 用法
 
 ```bash
-kbdiag sql                                  # 默认按总耗时排序（等同 sql top）
-kbdiag sql top --by=calls --limit=20        # 排序：time | mean | calls | io | temp
-kbdiag sql top --sql-db=app --sql-user=app  # 过滤库/用户，并在 NEXT 中透传条件
-kbdiag sql show --id=-8006383000735440858   # 指定有符号 64 位 queryid
-kbdiag sql show -- -8006383000735440858     # 负数位置参数前需加 --
+kbdiag sql                                 # 默认按总耗时排序（等同 sql top）
+kbdiag sql top --by=calls --limit=20       # 排序：time | mean | calls | io | temp
+kbdiag sql top --sql-db=app --sql-user=app # 筛选库/用户，并透传进 NEXT 命令
+kbdiag sql show --id=-8006383000735440858  # 指定有符号 64 位 queryid
+kbdiag sql show -- -8006383000735440858    # 负数位置参数前需加 --
 ```
 
-- `--sql-db` 与 `--sql-user` 用于筛选语句所属库和用户（不同于连接参数 `-d`/`-U`），筛选范围直接显示在输出内。
-- 统计值自上次重置以来持续累计；若当前 `track=none`，视图内可能仍保留此前收集或其余会话覆盖设置下的历史记录。
+## 子命令与参数
 
-## 输出示例
+| 参数 | 说明 |
+|---|---|
+| `sql` / `sql top` | 排序累计消耗（`--by=time\|mean\|calls\|io\|temp`，`--limit N`） |
+| `sql show --id=<int64>` | 展示单条语句累计画像，并关联共享该 `queryid` 的当前活跃会话 |
+| `--sql-db`、`--sql-user` | 过滤统计条目所属库与用户（不改变连接自身的 `-d` / `-U`） |
+| `--json` | 输出结构化 JSON（`sql.top`、`sql.show`、`sql.show.active`） |
+
+## 判定与输出解读
+
+- **`OK`（`exit=0`）**：成功采集累计排行与活跃关联；不同 `(dbid, userid)` 下即使 `queryid` 相同也独立展示，绝不跨身份求和。
+- **`UNKNOWN`（`exit=3`）**：缺少统计扩展、`track=none` 且无记录、非监控账号看不到 `queryid`，或服务端缺少 `sys_stat_activity.queryid`（如 KES V8R6 上 `sql show` 明确标记活跃关联 `unavailable`，绝不伪报零活跃）。
+- **统计窗口提示**：累计值自上次重置起累加；`track=none` 时仍可能保留此前采集的历史记录。
+
+## 实测示例（KES V9 主库，80 列）
 
 ```text
 sql.show  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321, db=test,
@@ -45,13 +58,8 @@ sql.show  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321, db=test,
   +- kbdiag session 92579
 ```
 
-- **不跨身份聚合**：相同 `queryid` 若属于不同 `(dbid, userid)`，按独立画像分别展示。
-- **权限与版本诚实**：非监控账号看不到他人 `queryid` 或服务端无 `sys_stat_activity.queryid`（如 KES V8R6）时，明确返回 `UNKNOWN`（退出码 `3`）与 `[REDACTED]`/`[COVERAGE]`，绝不假装“未查到”。
+## 关联命令
 
-## 告警规则与下一步
-
-| 现象 / 触发条件 | 级别 | 下一步 |
-|---|---|---|
-| `sql top` 中耗时、`temp` 或 `io` 突出 | 提示 | `kbdiag sql show --id=<queryid>` |
-| `sql show` 命中正在执行的会话 PID | 提示 | `kbdiag session <pid>` |
-| `track=none` 无记录或 `queryid` 被权限遮蔽 | `UNKNOWN`（退出码 `3`） | 确认 `sys_stat_statements.track` 或改用监控权限账号 |
+- [`kbdiag session`]({{< relref "/docs/reference/session" >}}) — 钻取 `[ACTIVE]` 命中 PID 的完整上下文与持锁状态
+- [`kbdiag lock`]({{< relref "/docs/reference/lock" >}}) — 排查语句累计总耗时是否受锁等待拖累
+- [`kbdiag space`]({{< relref "/docs/reference/space" >}}) — 当 `temp` 或 `io` 偏高时核查磁盘与空间余量

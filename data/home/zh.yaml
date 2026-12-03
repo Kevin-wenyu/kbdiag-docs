@@ -147,9 +147,9 @@
       },
       {
         "ref": "03 / 顺藤摸瓜",
-        "title": "照 verify 行继续",
+        "title": "按提示继续排查",
         "bullets": [
-          "每条 finding 都打印下一步要跑的命令，比如去看挡路的会话。",
+          "每条 finding 都会给出复核命令或建议处置动作，供人工确认。",
           "建议的处理语句只打印，不执行。"
         ],
         "url": "docs/scenarios/",
@@ -179,7 +179,7 @@
       },
       {
         "question": "支持哪些版本？",
-        "answer": "支持 KES V8R6 + V9，按能力选择 SQL；repmgr 拓扑由 cluster 单独检查。shell 工具线已冻结。"
+        "answer": "支持 KES V8R6 + V9，按能力选择适配 SQL；repmgr 拓扑由 cluster 单独检查。"
       }
     ]
   },

@@ -1,23 +1,36 @@
 ---
-title: "status"
+title: "status：实例概况与首屏体检"
+linkTitle: "status"
 description: "查看实例版本、角色、复制、会话活跃度、授权与本机磁盘概况。"
 weight: 10
 ---
 
-登机后的第一条命令，一屏确认实例当前角色、连接余量、会话活跃度、授权期限、主备复制延迟和本机数据盘空间。
+登机后的第一条命令，一屏确认实例当前角色、连接余量、会话活跃度、授权期限、主备复制延迟和本机数据盘空间。只读安全：不修改任何会话、参数或数据。
 
-## 常用命令
+## 用法
 
 ```bash
-kbdiag status                                   # 本机 socket 连接（含磁盘检查）
-kbdiag -h 10.10.10.22 -p 54321 -U system status # 远程连接
+kbdiag status                                   # 本机 socket（含磁盘）
+kbdiag -h 10.10.10.22 -p 54321 -U system status # 远程 TCP 连接
 kbdiag status --json                            # JSON 输出
 ```
 
-- `-h` 指定主机或 socket 目录，查看帮助请用 `--help`。
-- 远程连接读不到目标主机磁盘，顶部 `[COVERAGE]` 会明确提示磁盘未检查，避免误判为磁盘健康。
+## 常用参数
 
-## 输出示例
+| 参数 | 说明 |
+|---|---|
+| `-h <host>` | 主机地址或 Unix socket 目录（默认 `/tmp`）；远程 TCP 跳过本机磁盘并在 `[COVERAGE]` 注明 |
+| `-p <port>`、`-d <db>`、`-U <user>` | 端口（默认 `54321`）、库（`test`）与用户名（`system`） |
+| `--json` | 输出结构化 JSON（`inst.info`、`inst.downstreams`、`inst.upstream`、`inst.databases`、`inst.disk`） |
+
+## 判定与输出解读
+
+- **`FAIL`（`exit=2`）**：普通用户连接耗尽、本机数据盘已用 `>= 95%` 或授权已过期。
+- **`WARN`（`exit=1`）**：本机数据盘 `>= 90%`、授权剩余 `<= 30` 天，或备库 WAL receiver 缺失/断开/回放暂停。
+- **`UNKNOWN`（`exit=3`）**：探针失败或字段被遮蔽；非监控账号看不到他人会话时通过 `[REDACTED]` 明确标出，不伪报 `0` 活跃。
+- **备库视角**：`[REPLICATION]` 展示上游地址、槽位名、WAL 回放状态（`active`/`paused`）与回放延迟。
+
+## 实测示例（KES V9 主库，80 列）
 
 ```text
 status  OK  (KingbaseES V009R002C016, primary, oracle, system@local,
@@ -37,14 +50,8 @@ status  OK  (KingbaseES V009R002C016, primary, oracle, system@local,
   data_disk    31 GB / 128 GB used (24%), 97 GB free
 ```
 
-- **备库**会在 `[REPLICATION]` 显示上游地址、槽位、回放状态（`active`/`paused`）与回放延迟。
-- **非监控账号**看不到他人会话时返回 `UNKNOWN`（退出码 `3`），并在 `[REDACTED]` 标明被遮蔽字段。
+## 关联命令
 
-## 告警规则与下一步
-
-| 现象 / 触发条件 | 级别 | 下一步 |
-|---|---|---|
-| 普通用户连接耗尽 | `FAIL` | `kbdiag session` |
-| 本机数据盘 `>= 90%` / `>= 95%` | `WARN` / `FAIL` | `kbdiag space`、`kbdiag wal` |
-| 备库无 WAL receiver、断开或回放暂停 | `WARN` | 备库跑 `kbdiag repl`，主库跑 `kbdiag slots` |
-| 授权剩余 `<= 30` 天 / 已过期 | `WARN` / `FAIL` | `kbdiag server license` |
+- [`kbdiag check`]({{< relref "/docs/reference/check" >}}) — 九域健康巡检并导出离线 HTML 报告
+- [`kbdiag session`]({{< relref "/docs/reference/session" >}}) — 查看活跃、等锁或事务未提交会话
+- [`kbdiag space`]({{< relref "/docs/reference/space" >}}) / [`kbdiag server`]({{< relref "/docs/reference/server" >}}) — 排查磁盘挂载余量或授权与参数细节

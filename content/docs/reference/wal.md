@@ -1,5 +1,6 @@
 ---
 title: "wal: WAL volume, retention, and archiving"
+linkTitle: "wal"
 description: "Check WAL LSN position, sys_wal directory size, retention blockers (slots, wal_keep_segments), and archiver health."
 weight: 120
 aliases: ["/docs/reference/archive/"]
@@ -31,7 +32,8 @@ kbdiag wal archive --json
   - **`UNKNOWN` (`exit=3`)**: Non-monitoring roles (`kbdiag_ro`) skip `sys_ls_waldir()` and `sys_ls_archive_statusdir()`.
 - **`wal archive`**:
   - **`WARN` (`exit=1`)**: `archive.failing` when `archive_mode` is active (primary, or standby with `always`), `archive_command` is non-empty, and `last_failed_time` is newer than `last_archived_time` (or never succeeded).
-  - **`OK` (`exit=0`)**: Archiving healthy, intentionally disabled (`off` or standby `on`), or `archive.ready` skipped (waiting count is display-only).
+  - **`OK` (`exit=0`)**: Archiving healthy, intentionally disabled (`off` or standby `on`).
+  - **`UNKNOWN` (`exit=3`)**: `archive.status` or `archive.ready` failed/skipped.
 
 ## Example (KES V9 Primary, `COLUMNS=80`)
 
@@ -69,6 +71,6 @@ archive  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
 
 ## Related Commands
 
-- `kbdiag slots` — inspect inactive replication slots and `xmin` / WAL retention
-- `kbdiag checkpoint` — checkpoint vs bgwriter vs backend buffer writes
-- `kbdiag space` — filesystem free space for `data_directory`, `sys_wal`, and tablespaces
+- [`kbdiag slots`]({{< relref "/docs/reference/slots" >}}) — inspect inactive replication slots and `xmin` / WAL retention
+- [`kbdiag checkpoint`]({{< relref "/docs/reference/checkpoint" >}}) — checkpoint vs bgwriter vs backend buffer writes
+- [`kbdiag space`]({{< relref "/docs/reference/space" >}}) — filesystem free space for `data_directory`, `sys_wal`, and tablespaces

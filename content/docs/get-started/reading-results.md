@@ -1,38 +1,44 @@
 ---
 title: "Read the evidence"
-description: "ASCII layout, verdict, coverage, scope and preserved lab evidence."
+description: "Terminal layout, verdicts, coverage markers, scope boundaries, and JSON structure."
 weight: 10
 ---
 
-## Layout
+## Output layout
 
-The following is a **schema, not captured output**. ASCII brackets, separators and `+-` branches keep terminal output readable. Some detailed views begin with a short command/verdict header; domain views start with `[OVERVIEW]`. Long build and target details may occupy a context line.
+Every command begins with a single header line identifying the command/operation ID, verdict, target identity, and timestamp. Depending on the command, it is followed by optional `[COVERAGE]` (`skipped`/`error`), `[REDACTED]` (masked fields), findings (`[FINDINGS]` or inline `[WARN]`/`[FAIL]` blocks on `session`/`lock`/`txn`), command-specific data sections, and `[NEXT]`.
 
 ```text
-[OVERVIEW]
-  <VERDICT> | <operation ID>
-  <role> | <user>@<location> | <collected_at> | db=<database>
-[FINDINGS]
-  <level> <finding_id>: <symptom>
+<command>  <VERDICT>  (<version>, <role>, <user>@<host>, endpoint=<target>, <collected_at>)
+[COVERAGE]
+  <probe_id>: skipped|error (<reason>)
+[REDACTED]
+  <probe_id>.<field>: <reason>
+[FINDINGS]            # session/lock/txn print [WARN]/[FAIL] directly
+  <LEVEL> <finding_id>: <symptom>
+    verify: <next command>
+[...command sections...]
 [NEXT]
-  kbdiag session <pid>
+  <next command or operator action>
 ```
-The operation ID may retain a historical name such as `inst.summary` even when the canonical CLI route is `server`. Scripts use stable JSON fields and finding IDs rather than parsing terminal wording.
+
+Long context headers wrap cleanly to 80 columns. Scripts should inspect `--json` fields (`command`, `verdict`, `context`, `findings`, `data`, `redacted`) rather than parsing terminal wording; legacy operation IDs (such as `inst.summary` on `server`) remain stable in JSON output.
 
 ## Verdict, scope and missing evidence
 
-Read the actual target, timestamp and coverage before the rows. `point` is a snapshot, `counter` accumulates since reset, `delta` compares samples, and `estimate` is approximate. Missing reset time limits interpretation. A current-database table check says nothing about tables in other databases.
+Always verify target identity, collection time, and coverage before interpreting rows.
 
-`redacted[]` records permission masking; `skipped` and `error` identify uncollected probes. `not_applicable` is role/environment inapplicability, not failure. FAIL or WARN can win the overall verdict while missing evidence stays visible. `?` is not zero and `-` is not proof of a healthy value.
+- **`point`** is an instantaneous snapshot; **`counter`** accumulates since stats reset; **`delta`** compares samples; **`estimate`** uses catalog statistics (`relpages`) rather than locking tables.
+- A current-database check (`object`, `vacuum`, `freeze` table list, lock table names) says nothing about tables in other databases.
+- `redacted` / `[REDACTED]` records privilege masking (`sys_monitor`, `sys_read_all_settings`, etc.); `skipped` and `error` mark uncollected probes; `not_applicable` marks role/environment inapplicability rather than failure.
+- `?` never means zero, and `-` never proves a healthy value; a higher-severity `FAIL`/`WARN` never hides coverage gaps.
 
-## Real V8/V9 evidence
+## Example interpretation & safety
 
-The field cards preserve dated sanitized captures and exact build/node matrices. They retain original labels and command suggestions to avoid presenting edited output as a new run; section 2 of each card gives current canonical recipes. The November 29 S8 `check` capture records an inactive slot, WARN/1 and covered 9/9 on both primaries. This is lab evidence, not a production claim. No wraparound, disk exhaustion or expired-license injection is implied.
+Reference pages show captured KES V9 terminal outputs illustrating healthy, alert, or restricted-privilege paths depending on the command. Where a card omits routine rows with `...` or lowers threshold flags to capture a warning sample, the example heading states it explicitly.
 
-[Read the real check captures]({{< relref "/docs/reference/check" >}}) · [Inspect the real session captures]({{< relref "/docs/reference/session" >}})
+## JSON and follow-up actions
 
-## JSON and the next step
-
-Run `kbdiag check --json` or `kbdiag session <pid> --json`. A report carries `command`, `verdict`, `context`, `findings`, `data` and `redacted`; inspect per-probe status, columns, rows and truncation. JSON operation IDs stay compatible across CLI renames. `[NEXT]` and finding verify actions direct the next diagnostic step. Suggested SQL is for human review and is never executed automatically.
+Run `kbdiag check --json` or `kbdiag session <pid> --json` for structured JSON containing top-level `command`, `verdict`, `context`, `findings`, `data` (map keyed by `probe_id`), and `redacted`. Follow-up suggestions include read-only verification commands (`kbdiag ...`) and, where human intervention is needed, proposed SQL or DBA actions shown strictly for review—never executed by `kbdiag`.
 
 [Return to quick start]({{< relref "/docs/get-started" >}})

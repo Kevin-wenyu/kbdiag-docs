@@ -1,5 +1,6 @@
 ---
 title: "repl：流复制与同步状态诊断"
+linkTitle: "repl"
 description: "检查同步备库配置、下游复制延迟及备库接收/回放进度。"
 weight: 140
 aliases: ["/docs/reference/ha/"]
@@ -54,6 +55,6 @@ repl  WARN  (standby, system@local, endpoint=/tmp/.s.KINGBASE.54321,
 
 ## 关联命令
 
-- `kbdiag cluster` — repmgr 集群角色、单主识别与事件记录
-- `kbdiag slots` — 排查非活跃复制槽拉住 WAL 与 `xmin`
-- `kbdiag wal` — 排查 WAL 位点、`sys_wal` 体积与归档阻塞
+- [`kbdiag cluster`]({{< relref "/docs/reference/cluster" >}}) — repmgr 集群角色、单主识别与事件记录
+- [`kbdiag slots`]({{< relref "/docs/reference/slots" >}}) — 排查非活跃复制槽拉住 WAL 与 `xmin`
+- [`kbdiag wal`]({{< relref "/docs/reference/wal" >}}) — 排查 WAL 位点、`sys_wal` 体积与归档阻塞

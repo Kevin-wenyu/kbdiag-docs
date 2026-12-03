@@ -1,5 +1,6 @@
 ---
 title: "progress: running maintenance and index builds"
+linkTitle: "progress"
 description: "Inspect running VACUUM, CREATE INDEX, CLUSTER / VACUUM FULL, and KES CHECKPOINT operations."
 weight: 60
 ---
@@ -42,6 +43,6 @@ progress  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321, db=test,
 
 ## Related Commands
 
-- `kbdiag lock` — inspect blockers when `CREATE INDEX CONCURRENTLY` waits on older transactions
-- `kbdiag vacuum` — current-database dead tuples and autovacuum switches
-- `kbdiag checkpoint` — background writer, fsync, and checkpoint intervals
+- [`kbdiag lock`]({{< relref "/docs/reference/lock" >}}) — inspect blockers when `CREATE INDEX CONCURRENTLY` waits on older transactions
+- [`kbdiag vacuum`]({{< relref "/docs/reference/vacuum" >}}) — current-database dead tuples and autovacuum switches
+- [`kbdiag checkpoint`]({{< relref "/docs/reference/checkpoint" >}}) — background writer, fsync, and checkpoint intervals

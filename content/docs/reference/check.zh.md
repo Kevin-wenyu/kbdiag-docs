@@ -1,5 +1,6 @@
 ---
 title: "check：九域健康巡检与离线 HTML 报告"
+linkTitle: "check"
 description: "单次有界只读巡检九个健康域，并可原子导出无脚本静态 HTML 报告。"
 weight: 20
 ---
@@ -26,10 +27,10 @@ kbdiag check --html ./patrol.html --html-raw-sql
 ## 判定与输出解读
 
 - **`FAIL`（`exit=2`）** / **`WARN`（`exit=1`）**：任一域命中异常规则；`[NEXT]` 优先排入 `FAIL`、其次 `WARN`，再补缺失域提示，避免已确认故障被缺覆盖条目挤掉。
-- **`UNKNOWN`（`exit=3`）**：无更高严重度告警但存在未采集/权限遮蔽；缺失域汇总在 `[SUMMARY]` 下方（不再重复输出 `[COVERAGE]`），矩阵摘要在窄终端自动完整换行而不截断证据。
+- **`UNKNOWN`（`exit=3`）**：无更高严重度告警但存在未采集/权限遮蔽；顶部 `[COVERAGE]` 列出异常/跳过探针，受影响域汇总于 `[SUMMARY]` 的 `Missing domains:` 下（不重复输出单独的覆盖摘要块），矩阵摘要在窄终端自动完整换行。
 - **`--html` 安全边界**：完全静态（`script-src 'none'`），非 SQL 探针列完整保留，且会单独列出权限遮蔽字段（`Redacted fields`）。
 
-## 实测示例（KES V9 主库，80 列）
+## 实测示例（KES V9 主库节选，80 列）
 
 ```text
 check  UNKNOWN  (KingbaseES V009R002C016, primary, system@local,
@@ -59,6 +60,6 @@ check  UNKNOWN  (KingbaseES V009R002C016, primary, system@local,
 
 ## 关联命令
 
-- `kbdiag space` — 展开各文件系统余量、库体积与表空间明细
-- `kbdiag repl` / `kbdiag slots` — 下钻排查备库流复制链路与复制槽保留
-- `kbdiag session` / `kbdiag lock` — 下钻定位活动会话、等待事件与锁阻塞树
+- [`kbdiag space`]({{< relref "/docs/reference/space" >}}) — 展开各文件系统余量、库体积与表空间明细
+- [`kbdiag repl`]({{< relref "/docs/reference/repl" >}}) / [`kbdiag slots`]({{< relref "/docs/reference/slots" >}}) — 下钻排查备库流复制链路与复制槽保留
+- [`kbdiag session`]({{< relref "/docs/reference/session" >}}) / [`kbdiag lock`]({{< relref "/docs/reference/lock" >}}) — 下钻定位活动会话、等待事件与锁阻塞树

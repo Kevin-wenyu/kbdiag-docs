@@ -1,23 +1,36 @@
 ---
-title: "status"
+title: "status: instance overview and local health"
+linkTitle: "status"
 description: "Check instance version, role, replication, activity, license, connections and local disk."
 weight: 10
 ---
 
-First command to run on an instance: one screen showing role, connection headroom, active/waiting sessions, license validity, replication lag and local data-directory disk usage.
+First command to run on an instance: one screen showing role, connection headroom, active/waiting sessions, license validity, replication lag and local data-directory disk usage. Read-only: never modifies sessions, settings or data.
 
 ## Usage
 
 ```bash
-kbdiag status                                   # local Unix socket (includes disk)
+kbdiag status                                   # local Unix socket (with disk)
 kbdiag -h 10.10.10.22 -p 54321 -U system status # remote TCP connection
 kbdiag status --json                            # JSON output
 ```
 
-- `-h` specifies the host or socket directory; use `--help` for command help.
-- Remote connections cannot read the target host's disk and report `[COVERAGE]` at the top so uninspected disk is never mistaken for healthy capacity.
+## Key Options
 
-## Example output
+| Option | Effect |
+|---|---|
+| `-h <host>` | Target host IP/DNS or Unix socket directory (default `/tmp`); TCP skips local disk checks with `[COVERAGE]` |
+| `-p <port>`, `-d <db>`, `-U <user>` | Target port (default `54321`), database (`test`), and user (`system`) |
+| `--json` | Emit structured JSON (`inst.info`, `inst.downstreams`, `inst.upstream`, `inst.databases`, `inst.disk`) |
+
+## Verdict & Reading Output
+
+- **`FAIL` (`exit=2`)**: Ordinary-user connections exhausted, data filesystem `>= 95%` used (`statfs` over local Unix socket), or expired license.
+- **`WARN` (`exit=1`)**: Data filesystem `>= 90%`, license `<= 30` days remaining, or standby WAL receiver missing/disconnected/replay paused.
+- **`UNKNOWN` (`exit=3`)**: Required probes failed or masked—non-monitoring users who cannot read other sessions see `[REDACTED]` instead of false `0` activity; remote TCP runs skip local disk cleanly.
+- **Standbys**: `[REPLICATION]` shows upstream host/slot, WAL replay state (`active`/`paused`), and byte lag.
+
+## Example (KES V9 Primary, `COLUMNS=80`)
 
 ```text
 status  OK  (KingbaseES V009R002C016, primary, oracle, system@local,
@@ -37,14 +50,8 @@ status  OK  (KingbaseES V009R002C016, primary, oracle, system@local,
   data_disk    31 GB / 128 GB used (24%), 97 GB free
 ```
 
-- **Standbys** show upstream address, slot name, WAL replay state (`active`/`paused`) and replay lag under `[REPLICATION]`.
-- **Non-monitoring users** who cannot read other sessions get exit code `3` (`UNKNOWN`) with `[REDACTED]` noting hidden fields.
+## Related Commands
 
-## Alerts & next steps
-
-| Condition | Level | Next step |
-|---|---|---|
-| Ordinary-user connections exhausted | `FAIL` | `kbdiag session` |
-| Local data filesystem `>= 90%` / `>= 95%` | `WARN` / `FAIL` | `kbdiag space`, `kbdiag wal` |
-| Standby receiver missing, disconnected or replay paused | `WARN` | `kbdiag repl` (standby), `kbdiag slots` (primary) |
-| License `<= 30` days remaining / expired | `WARN` / `FAIL` | `kbdiag server license` |
+- [`kbdiag check`]({{< relref "/docs/reference/check" >}}) — run the bounded nine-domain health patrol and offline HTML export
+- [`kbdiag session`]({{< relref "/docs/reference/session" >}}) — inspect active, waiting, or `idle in transaction` connections
+- [`kbdiag space`]({{< relref "/docs/reference/space" >}}) / [`kbdiag server`]({{< relref "/docs/reference/server" >}}) — inspect host disk mounts or license/parameter details

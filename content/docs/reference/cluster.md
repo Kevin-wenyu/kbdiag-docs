@@ -1,5 +1,6 @@
 ---
 title: "cluster: repmgr cluster topology and sync mode"
+linkTitle: "cluster"
 description: "Inspect repmgr nodes, local role match, synchronous config, and recent cluster events (defaults to database esrep)."
 weight: 160
 ---
@@ -24,11 +25,11 @@ kbdiag cluster --json
 
 ## Verdict & Reading Output
 
-- **`FAIL` (`exit=2`)**: `cluster.split_brain` (multiple active primaries) or `cluster.role_mismatch` when repmgr and kernel disagree cleanly.
-- **`WARN` (`exit=1`)**: `cluster.follower_detached`, `cluster.node_inactive`, or `cluster.sync_degraded` (`repmgr.conf` sets `sync`/`quorum`/`all` while `synchronous_standby_names` is empty or invalid).
-- **`UNKNOWN` (`exit=3`)**: Missing `repmgr` schema (e.g. non-`esrep` database), insufficient privilege (`kbdiag_ro`), or unreadable local `repmgr.conf`. Narrow terminals switch `[NODES]` and `[EVENTS]` to compact cards automatically.
+- **`WARN` (`exit=1`)**: `cluster.primaries` (multiple active primaries in repmgr metadata), `cluster.role_mismatch` (repmgr metadata disagrees with database recovery role), `cluster.inactive` (node marked inactive), `cluster.detached` (active repmgr standby not attached to this primary's `sys_stat_replication`), or `cluster.sync_degraded` (`repmgr.conf` requests synchronous mode while `synchronous_standby_names` is empty).
+- **`UNKNOWN` (`exit=3`)**: Unresolved local node, insufficient privilege (`kbdiag_ro`), unreadable local `repmgr.conf` (or remote TCP connection), or failed downstream check. Narrow terminals switch `[NODES]` and `[EVENTS]` to compact cards automatically.
+- **`OK` (`exit=0`)**: Single consistent topology and synchronous state match across collected metadata and kernel views, or `repmgr` metadata schema is absent (`not_applicable`).
 
-## Example (KES V9 Primary, `COLUMNS=80`)
+## Example (KES V9 Primary, excerpt, `COLUMNS=80`)
 
 ```text
 cluster  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321, db=esrep,
@@ -51,10 +52,11 @@ cluster  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321, db=esrep,
   showing 3 of 20 collected (latest first; --events-limit 0 shows all collected)
   2026-11-28T00:04:35Z  node1  child_node_reconnect  ok=yes
     standby node "node2" (ID: 2) has reconnected after 1384 seconds
+  ...
 ```
 
 ## Related Commands
 
-- `kbdiag repl` — check kernel streaming replication links and replay lag
-- `kbdiag slots` — inspect physical/logical slots backing cluster standbys
-- `kbdiag wal` — check WAL retention and archive status
+- [`kbdiag repl`]({{< relref "/docs/reference/repl" >}}) — check kernel streaming replication links and replay lag
+- [`kbdiag slots`]({{< relref "/docs/reference/slots" >}}) — inspect physical/logical slots backing cluster standbys
+- [`kbdiag wal`]({{< relref "/docs/reference/wal" >}}) — check WAL retention and archive status

@@ -1,5 +1,6 @@
 ---
 title: "slots: replication slots and retention"
+linkTitle: "slots"
 description: "List replication slots, active PIDs, retained WAL bytes, xmin/catalog_xmin blockers, and inactive slot warnings."
 weight: 150
 ---
@@ -23,7 +24,7 @@ kbdiag slots --json
 
 - **`WARN` (`exit=1`)**: `slot.inactive` when a replication slot is `active = false`. Output highlights retained WAL plus any `xmin` (vacuum horizon) or `catalog_xmin` (logical catalog horizon) held back, sorted with inactive horizon blockers first.
 - **`OK` (`exit=0`)**: No inactive slots (or no slots configured).
-- **`UNKNOWN` (`exit=3`)**: Probe failure or timeout; a non-NULL `restart_lsn` with missing LSN diff reports `retained WAL unknown`.
+- **`UNKNOWN` (`exit=3`)**: Probe failure or timeout. When `slot.list` succeeds, a non-NULL `restart_lsn` with a missing LSN diff still displays `retained WAL unknown` (and `active = false` triggers `WARN`).
 
 ## Example (KES V9 Primary, `COLUMNS=80`)
 
@@ -38,6 +39,6 @@ slots  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
 
 ## Related Commands
 
-- `kbdiag wal` — see WAL directory size alongside slot and archive retention
-- `kbdiag repl` — check streaming replicas and standby receiver/replay status
-- `kbdiag vacuum` / `kbdiag txn` — investigate dead tuples or long-running transactions holding `xmin`
+- [`kbdiag wal`]({{< relref "/docs/reference/wal" >}}) — see WAL directory size alongside slot and archive retention
+- [`kbdiag repl`]({{< relref "/docs/reference/repl" >}}) — check streaming replicas and standby receiver/replay status
+- [`kbdiag vacuum`]({{< relref "/docs/reference/vacuum" >}}) / [`kbdiag txn`]({{< relref "/docs/reference/txn" >}}) — investigate dead tuples or long-running transactions holding `xmin`

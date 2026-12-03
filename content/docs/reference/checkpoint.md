@@ -1,5 +1,6 @@
 ---
 title: "checkpoint: checkpoints, bgwriter, and buffer writes"
+linkTitle: "checkpoint"
 description: "Inspect the last checkpoint/restartpoint, cumulative bgwriter/backend buffer writes, average rates, and checkpoint GUCs."
 weight: 130
 ---
@@ -23,7 +24,7 @@ kbdiag checkpoint --json
 
 ## Verdict & Reading Output
 
-- **`OK` (`exit=0`)**: All three probes succeeded (`rule.Display` — cumulative counters are shown, never guessed into alarms).
+- **`OK` (`exit=0`)**: All three probes succeeded (informational metrics — cumulative counters are shown, never turned into synthetic alarms).
 - **`UNKNOWN` (`exit=3`)**: Any checkpoint probe failed, timed out, or lacked permission.
 - **`[NEXT]` hints**: Guides to `kbdiag wal` when `checkpoints_req > checkpoints_timed` or `buffers_backend_fsync > 0`, and notes `log_checkpoints = on` when disabled.
 
@@ -61,6 +62,6 @@ checkpoint  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
 
 ## Related Commands
 
-- `kbdiag wal` — inspect WAL footprint, `max_wal_size`, slots, and archiver retention
-- `kbdiag wal archive` — check archiver success/failure and `.ready` queue
-- `kbdiag progress` — inspect an in-progress `CHECKPOINT`
+- [`kbdiag wal`]({{< relref "/docs/reference/wal" >}}) — inspect WAL footprint, `max_wal_size`, slots, and archiver retention
+- [`kbdiag wal`]({{< relref "/docs/reference/wal" >}}) (`wal archive`) — check archiver success/failure and `.ready` queue
+- [`kbdiag progress`]({{< relref "/docs/reference/progress" >}}) — inspect an in-progress `CHECKPOINT`

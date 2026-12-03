@@ -1,5 +1,6 @@
 ---
 title: "checkpoint：检查点与脏页刷盘"
+linkTitle: "checkpoint"
 description: "查看最近 checkpoint / restartpoint、累计 bgwriter / backend 刷盘比例、速率及检查点参数。"
 weight: 130
 ---
@@ -61,6 +62,6 @@ checkpoint  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
 
 ## 关联命令
 
-- `kbdiag wal` — 查看 WAL 体量、`max_wal_size` 与复制槽保留原因
-- `kbdiag wal archive` — 检查归档进程与 `.ready` 积压
-- `kbdiag progress` — 查看正在执行的 `CHECKPOINT` 进度
+- [`kbdiag wal`]({{< relref "/docs/reference/wal" >}}) — 查看 WAL 体量、`max_wal_size` 与复制槽保留原因
+- [`kbdiag wal`]({{< relref "/docs/reference/wal" >}})（`wal archive`）— 检查归档进程与 `.ready` 积压
+- [`kbdiag progress`]({{< relref "/docs/reference/progress" >}}) — 查看正在执行的 `CHECKPOINT` 进度

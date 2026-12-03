@@ -1,26 +1,39 @@
 ---
-title: "session"
+title: "session: active sessions, PID detail and wait summary"
+linkTitle: "session"
 description: "List active and blocking sessions, inspect one PID's SQL and locks, or group current wait events."
 weight: 30
 aliases: ["/docs/reference/sessions/", "/docs/reference/waits/"]
 ---
 
-Inspect live instance sessions from three angles: `session` (overview and blocking/active list), `session <pid>` (one session's SQL, waits and locks), and `session waits` (wait-event distribution).
+Inspect live instance sessions from three angles: `session` (overview and active/blocking list), `session <pid>` (one session's full SQL, waits, and locks), and `session waits` (wait-event distribution). Read-only: never terminates or cancels backends.
 
 ## Usage
 
 ```bash
-kbdiag session                          # overview + active, in-txn and blocking sessions
-kbdiag session --app order-svc          # filter by app (still excludes ordinary idle)
-kbdiag session --all --wide             # include idle/background sessions and client:port/queryid
-kbdiag session 91166                    # inspect one PID (SQL, waits, locks held/blocked)
-kbdiag session waits                    # group active/waiting sessions by wait event
+kbdiag session                   # overview + active/in-txn/blocking list
+kbdiag session --app order-svc   # filter table rows (excludes idle by default)
+kbdiag session --all --wide      # include idle/background + client/queryid
+kbdiag session 91166             # one PID's SQL, waits, and held/waiting locks
+kbdiag session waits             # group active/waiting sessions by wait event
 ```
 
-- Identity filters (`--app`, `--session-user`, `--session-db`) only narrow the displayed table; `[OVERVIEW]` and JSON remain instance-wide. Add `--state idle` or `--all` to include ordinary idle sessions.
-- Common dynamic flags: `--state active|idle|idle-in-txn|waiting`, `--wait-type Lock|IO|...`, `--min-xact-age <sec>`, `--sort xact|query`, `--limit <N>`.
+## Key Options
 
-## Example output
+| Option | Effect |
+|---|---|
+| `--app`, `--session-user`, `--session-db` | Narrow displayed rows (`[OVERVIEW]` and JSON remain instance-wide) |
+| `--state`, `--wait-type`, `--min-xact-age` | Filter by session state (`active`/`idle`/`idle-in-txn`/`waiting`), wait type, or txn age |
+| `--sort xact\|query`, `--limit N`, `--wide` | Control row sorting, display cap, and client/queryid columns |
+
+## Verdict & Reading Output
+
+- **`WARN` (`exit=1`)**: Open `idle in transaction` session `>= 300s` (`--idle-in-txn-warn`), or wait `>= 10s` (`--lock-wait-warn`) on `session <pid>`.
+- **`OK` (`exit=0`)**: All visible sessions within configured thresholds.
+- **`UNKNOWN` (`exit=3`)**: Non-monitoring roles unable to read other sessions' SQL/waits see `[REDACTED]` and visible counts rather than fake `0` activity.
+- **`session <pid>` / `session waits`**: `session <pid>` labels `idle in transaction` queries `[LAST SQL]` and prints blocker jump commands; `session waits` separates idle background/`walsender` loops from active waits.
+
+## Example (KES V9 Primary, excerpt, `COLUMNS=80`)
 
 ```text
 sessions  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
@@ -44,13 +57,8 @@ sessions  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
     > system/test (kbdiag_day2_waiter) | UPDATE public.kb_sess_day2 SET val=...
 ```
 
-- **`session <pid>`** prints the full SQL (or `[LAST SQL]` when idle in transaction), `[WAITING FOR]`, `[BLOCKING]` and `[HOLDS]` locks, plus direct upstream `kbdiag session <blocker_pid>` next steps.
-- **`session waits`** separates idle `walsender` / background loops from active waits; non-monitoring users get exit code `3` (`UNKNOWN`) with `[REDACTED]` and visible counts instead of fake `0` activity.
+## Related Commands
 
-## Alerts & next steps
-
-| Signal | Level | Next step |
-|---|---|---|
-| `idle in transaction` `>= 300s` (`--idle-in-txn-warn`) | `WARN` | `kbdiag session <pid>` |
-| Direct lock blocking (`[BLOCKING FOCUS]`) | Info / `WARN` on detail | `kbdiag lock --tree`, `kbdiag session <blocker_pid>` |
-| Lock wait `>= 10s` in `session <pid>` (`--lock-wait-warn`) | `WARN` | `kbdiag lock --tree`, `kbdiag txn` |
+- [`kbdiag lock`]({{< relref "/docs/reference/lock" >}}) — expand the full blocking hierarchy and DDL queue predecessors
+- [`kbdiag txn`]({{< relref "/docs/reference/txn" >}}) — inspect long open transactions and prepared `2PC` horizons
+- [`kbdiag sql`]({{< relref "/docs/reference/sql" >}}) — trace a `queryid` from `session --wide` into cumulative statistics

@@ -1,5 +1,6 @@
 ---
 title: "freeze：事务号与多事务冻结余量"
+linkTitle: "freeze"
 description: "检查全实例各库 XID/MXID 年龄与冻结上限对照，并按最老年龄列出当前库关系。"
 weight: 110
 ---
@@ -28,10 +29,10 @@ kbdiag freeze --json
 
 - **`FAIL`（`exit=2`）**：在 32 位 XID 内核（如 KES V8）上，库级 XID 或 MXID 年龄已达硬停写线（`2146483647` / `2147483547`），可能需单用户模式维护。
 - **`WARN`（`exit=1`）**：库级年龄超过 `autovacuum_freeze_max_age` 或 `autovacuum_multixact_freeze_max_age`，说明防回卷 autovacuum 到期或受阻。
-- **`UNKNOWN`（`exit=3`）**：未完整采集 `freeze.databases` 或 `freeze.limits`。
+- **`UNKNOWN`（`exit=3`）**：未能完整采集 `freeze.limits`、`freeze.databases` 或 `freeze.tables`。
 - **64 位 XID 说明**：在 KES V9 64 位 XID 实例上会自动识别类型宽度并跳过 PG12 32 位停写线（`xid stop limit: 64-bit xid`）。
 
-## 实测示例（KES V9 主库，80 列）
+## 实测示例（KES V9 主库节选，80 列）
 
 ```text
 freeze  OK  (KingbaseES V009R002C016, primary, system@local,
@@ -62,6 +63,6 @@ freeze  OK  (KingbaseES V009R002C016, primary, system@local,
 
 ## 关联命令
 
-- `kbdiag vacuum` — 排查当前库死元组与 autovacuum 禁用表
-- `kbdiag txn` — 排查压低冻结视界的长事务或未提交 2PC
-- `kbdiag slots` — 排查阻塞视界推进的复制槽 `xmin`
+- [`kbdiag vacuum`]({{< relref "/docs/reference/vacuum" >}}) — 排查当前库死元组与 autovacuum 禁用表
+- [`kbdiag txn`]({{< relref "/docs/reference/txn" >}}) — 排查压低冻结视界的长事务或未提交 2PC
+- [`kbdiag slots`]({{< relref "/docs/reference/slots" >}}) — 排查阻塞视界推进的复制槽 `xmin`

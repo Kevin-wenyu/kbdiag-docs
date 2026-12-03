@@ -55,7 +55,7 @@ jobs:
       - name: Validate documentation
         run: |
           python3 -m unittest discover -s scripts -p 'test_*.py'
-          python3 scripts/check-site.py
+          python3 scripts/check-site.py --skip-build
 
       - name: Upload Pages artifact
         if: github.event_name != 'pull_request'

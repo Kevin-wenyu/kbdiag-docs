@@ -1,5 +1,6 @@
 ---
 title: "space：磁盘容量、WAL 体量与库/表空间"
+linkTitle: "space"
 description: "核对数据目录/WAL/表空间所在文件系统余量、WAL 保留上限以及各数据库与表空间大小。"
 weight: 80
 ---
@@ -52,6 +53,6 @@ space  UNKNOWN  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
 
 ## 关联命令
 
-- `kbdiag wal` — 结合复制槽与归档积压定位 WAL 目录增长原因
-- `kbdiag slots` — 排查卡住 WAL 回收的失效复制槽
-- `kbdiag object` — 定位单库内占用空间最大的表与索引
+- [`kbdiag wal`]({{< relref "/docs/reference/wal" >}}) — 结合复制槽与归档积压定位 WAL 目录增长原因
+- [`kbdiag slots`]({{< relref "/docs/reference/slots" >}}) — 排查卡住 WAL 回收的失效复制槽
+- [`kbdiag object`]({{< relref "/docs/reference/object" >}}) — 定位单库内占用空间最大的表与索引

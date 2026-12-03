@@ -147,9 +147,9 @@
       },
       {
         "ref": "03 / FOLLOW",
-        "title": "Follow the verify line",
+        "title": "Follow the next steps",
         "bullets": [
-          "Each finding prints the next command to run, such as the blocker's session.",
+          "Findings suggest a follow-up verification command or remediation action for review.",
           "Suggested fixes are printed, never run."
         ],
         "url": "docs/scenarios/",
@@ -179,7 +179,7 @@
       },
       {
         "question": "Which versions are supported?",
-        "answer": "KES V8R6 + V9, with SQL selected by capability. cluster checks repmgr topology separately. The shell toolkit is frozen."
+        "answer": "KES V8R6 + V9, with SQL selected by capability. cluster checks repmgr topology separately."
       }
     ]
   },

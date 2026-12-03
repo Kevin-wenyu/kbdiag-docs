@@ -1,5 +1,6 @@
 ---
 title: "check: nine-domain health patrol"
+linkTitle: "check"
 description: "Run a bounded read-only nine-domain health check and export a self-contained offline HTML report."
 weight: 20
 ---
@@ -26,10 +27,10 @@ kbdiag check --html ./patrol.html --html-raw-sql
 ## Verdict & Reading Output
 
 - **`FAIL` (`exit=2`)** / **`WARN` (`exit=1`)**: Any domain triggers a rule finding; `[NEXT]` prioritizes `FAIL` then `WARN` drilldowns ahead of missing-coverage items so confirmed incidents are never crowded out.
-- **`UNKNOWN` (`exit=3`)**: Missing/skipped/error/redacted coverage without a higher-severity finding; missing domains are listed under `[SUMMARY]` and wrapped completely in `[DOMAIN MATRIX]` (never truncated).
+- **`UNKNOWN` (`exit=3`)**: Missing/skipped/error/redacted coverage without a higher-severity finding; failed/skipped probes are listed in top `[COVERAGE]` and affected domains are summarized under `[SUMMARY]` (`Missing domains`) and wrapped cleanly inside `[DOMAIN MATRIX]`.
 - **`--html` security**: Zero JavaScript/external resources (`script-src 'none'`); HTML preserves non-SQL cells alongside `<redacted>` SQL placeholders and renders `redacted[]` privilege gaps.
 
-## Example (KES V9 Primary, `COLUMNS=80`)
+## Example (KES V9 Primary, excerpt, `COLUMNS=80`)
 
 ```text
 check  UNKNOWN  (KingbaseES V009R002C016, primary, system@local,
@@ -59,6 +60,6 @@ check  UNKNOWN  (KingbaseES V009R002C016, primary, system@local,
 
 ## Related Commands
 
-- `kbdiag space` — inspect full filesystem mounts and database/tablespace sizes
-- `kbdiag repl` / `kbdiag slots` — drill into standby streaming links and slot retention
-- `kbdiag session` / `kbdiag lock` — inspect active sessions, waits, and lock trees
+- [`kbdiag space`]({{< relref "/docs/reference/space" >}}) — inspect full filesystem mounts and database/tablespace sizes
+- [`kbdiag repl`]({{< relref "/docs/reference/repl" >}}) / [`kbdiag slots`]({{< relref "/docs/reference/slots" >}}) — drill into standby streaming links and slot retention
+- [`kbdiag session`]({{< relref "/docs/reference/session" >}}) / [`kbdiag lock`]({{< relref "/docs/reference/lock" >}}) — inspect active sessions, waits, and lock trees

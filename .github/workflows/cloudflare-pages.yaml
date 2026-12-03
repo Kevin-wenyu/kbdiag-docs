@@ -66,6 +66,11 @@ jobs:
             --printPathWarnings --panicOnWarning \
             --baseURL "${CF_SITE_URL}"
 
+      - name: Validate documentation
+        run: |
+          python3 -m unittest discover -s scripts -p 'test_*.py'
+          python3 scripts/check-site.py --skip-build --base-url "${CF_SITE_URL}"
+
       - name: Deploy
         id: deploy
         uses: cloudflare/wrangler-action@v4
