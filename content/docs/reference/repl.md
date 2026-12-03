@@ -1,5 +1,6 @@
 ---
 title: "repl: streaming replication and sync state"
+linkTitle: "repl"
 description: "Check synchronous standby settings, downstream replication lag, and standby upstream/replay progress."
 weight: 140
 aliases: ["/docs/reference/ha/"]
@@ -54,6 +55,6 @@ repl  WARN  (standby, system@local, endpoint=/tmp/.s.KINGBASE.54321,
 
 ## Related Commands
 
-- `kbdiag cluster` — repmgr node topology, primary visibility, and failover events
-- `kbdiag slots` — inactive replication slots, WAL retention, and stale `xmin`
-- `kbdiag wal` — WAL position, `sys_wal` size, and archive backlog
+- [`kbdiag cluster`]({{< relref "/docs/reference/cluster" >}}) — repmgr node topology, primary visibility, and failover events
+- [`kbdiag slots`]({{< relref "/docs/reference/slots" >}}) — inactive replication slots, WAL retention, and stale `xmin`
+- [`kbdiag wal`]({{< relref "/docs/reference/wal" >}}) — WAL position, `sys_wal` size, and archive backlog

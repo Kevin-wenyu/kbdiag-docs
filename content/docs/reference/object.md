@@ -1,27 +1,41 @@
 ---
-title: "object"
+title: "object: database objects, tables, indexes and sequences"
+linkTitle: "object"
 description: "Inventory database objects by schema and inspect tables, indexes, and sequences."
 weight: 90
 aliases: ["/docs/reference/obj/", "/docs/reference/table/", "/docs/reference/top-objects/", "/docs/reference/seq/"]
 ---
 
-Survey the current database with `object` (`summary`), then inspect `object table [name]`, `object index [name]`, or `object seq [name]`. Repeat `--schema` to target specific schemas, or `--all-schemas` to include system schemas.
+Survey the current database with `object` (`summary`), then inspect `object table [name]`, `object index [name]`, or `object seq [name]`. Repeat `--schema` to target specific schemas, or `--all-schemas` to include system schemas. Read-only: never executes `VACUUM` or `DROP INDEX`.
 
 ## Usage
 
 ```bash
-kbdiag object                                     # schema & type summary (est. sizes)
-kbdiag object summary --schema app --exact --exact-budget 20
-kbdiag object table --schema app --by=dead        # list tables (size|rows|dead|seq_scan)
-kbdiag object table app.orders                    # 6-clue single-table diagnostic
-kbdiag object index --schema app --unused         # zero-scan indexes (review only)
-kbdiag object seq --schema app                    # sequences ordered by range used
+kbdiag object                                     # schema & type est. summary
+kbdiag object summary --schema app --exact        # bounded exact sizing
+kbdiag object table --schema app --by=dead        # size | rows | dead | seq_scan
+kbdiag object table app.orders                    # 6-clue single-table inspect
+kbdiag object index --schema app --unused         # zero-scan index review list
+kbdiag object seq --schema app                    # sequences ordered by range
 ```
 
-- Uses catalog page estimates (`relpages`) by default without locking tables; `--exact` uses `pg_table_size` / `pg_relation_size` up to `--exact-budget`. Exceeding the budget marks `[COVERAGE]` `UNKNOWN` (`exit 3`) rather than silent partial numbers.
-- Single-table `object table <name>` respects SQL quoting (`'"Orders"'`) and `--schema` scope; no automatic `DROP INDEX` or `VACUUM` runs.
+## Subcommands & Options
 
-## Example output
+| Command / Option | Effect |
+|---|---|
+| `object` / `object summary` | Inventory object counts and estimated size by schema and relation kind |
+| `object table [name]` | Rank tables (`--by=size\|rows\|dead\|seq_scan`, `--partitioned`) or inspect one table in 6 clues |
+| `object index [name]` | Rank indexes (`--by=size\|scans`, `--unused`, `--invalid`) or inspect one index |
+| `object seq [name]` | Check integer/range exhaustion risk across sequences |
+| `--schema`, `--all-schemas`, `--exact` | Filter schema scope; opt in to locked/exact `pg_table_size` within `--exact-budget` (default `20`) |
+
+## Verdict & Reading Output
+
+- **`FAIL` (`exit=2`)**: Exhausted non-cycling sequence (`seq.exhausted`) with `0` remaining values; for cached sequences (`cache_size > 1`), existing backends may continue briefly until their local cache depletes while new allocations already fail.
+- **`WARN` (`exit=1`)**: Invalid/unready indexes or autovacuum disabled past dead-tuple threshold (sequences with remaining capacity remain informational until exhausted).
+- **`UNKNOWN` (`exit=3`)**: `--exact` exceeded `--exact-budget` (marked in `[COVERAGE]` instead of silent truncation), `--unused` run on a standby (node-local scan counters), `object seq` missing privilege on restricted sequences, or incomplete single-table size/index probes.
+
+## Example (KES V9 Primary, excerpt, `COLUMNS=80`)
 
 ```text
 obj.tables  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
@@ -46,13 +60,8 @@ obj.tables  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
   kbdiag object index --schema 'kb_obj_day3' # inspect indexes
 ```
 
-- **`object table <name>`** shows 6 clues (`SIZE / STORAGE`, `VACUUM / ANALYZE`, `INDEX HEALTH`, `HOT UPDATES`, `SEQUENTIAL SCANS`, `FREEZE / XMIN HORIZON`) plus per-index definitions and persistence (`permanent` / `unlogged` / `temporary`).
-- **Standby caveat**: table and index scan counters are node-local; `object index --unused` on a standby reports `UNKNOWN` (`exit 3`), and `object seq` cannot read restricted sequence values as non-monitoring users (`UNKNOWN`).
+## Related Commands
 
-## Alerts & next steps
-
-| Condition | Level | Next step |
-|---|---|---|
-| Dead tuples above autovacuum limit (`autovacuum=off`) | `WARN` | `kbdiag vacuum`, `kbdiag lock` |
-| Invalid index (`indisvalid = false` / `!indisready`) | `WARN` | `kbdiag object table <table>` |
-| Exhausted non-cycling sequence (`left = 0`) | `FAIL` | Run the printed `ALTER SEQUENCE` / type upgrade plan |
+- [`kbdiag vacuum`]({{< relref "/docs/reference/vacuum" >}}) — current-database dead tuples and autovacuum blockers
+- [`kbdiag freeze`]({{< relref "/docs/reference/freeze" >}}) — oldest XID/MXID relation ages and wraparound headroom
+- [`kbdiag space`]({{< relref "/docs/reference/space" >}}) — total database, WAL, and filesystem capacity

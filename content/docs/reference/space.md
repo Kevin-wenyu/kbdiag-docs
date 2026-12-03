@@ -1,5 +1,6 @@
 ---
 title: "space: filesystems, WAL size, databases and tablespaces"
+linkTitle: "space"
 description: "Check data/WAL/tablespace filesystem usage, WAL retention settings, database sizes, and tablespace capacities."
 weight: 80
 ---
@@ -52,6 +53,6 @@ space  UNKNOWN  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
 
 ## Related Commands
 
-- `kbdiag wal` — inspect current LSN position, replication slots, and `archive_ready` backlog
-- `kbdiag slots` — check inactive replication slots retaining WAL
-- `kbdiag object` — find the largest tables and indexes inside a database
+- [`kbdiag wal`]({{< relref "/docs/reference/wal" >}}) — inspect current LSN position, replication slots, and `archive_ready` backlog
+- [`kbdiag slots`]({{< relref "/docs/reference/slots" >}}) — check inactive replication slots retaining WAL
+- [`kbdiag object`]({{< relref "/docs/reference/object" >}}) — find the largest tables and indexes inside a database

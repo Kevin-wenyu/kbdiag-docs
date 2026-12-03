@@ -25,8 +25,32 @@ CORE = {route: () for route in (
 )}
 
 
+PLACEHOLDER_NAMES = (
+    'pid', 'table', 'int64', 'signed-int64', 'name', 't', 'file', 'gid',
+    'db', 'host', 'port', 'user', 'sec', 'n', 'queryid', 'negative',
+    'root_pid', 'blocker_pid', 'id',
+)
+PLACEHOLDER_RE = re.compile(
+    r'<(?:' + '|'.join(re.escape(x) for x in PLACEHOLDER_NAMES) + r')>',
+    re.IGNORECASE,
+)
+# Exclude 'table' from HTML tag ban because Markdown tables render as HTML <table>.
+HTML_PLACEHOLDER_TAGS = frozenset(PLACEHOLDER_NAMES) - {'table'}
+
+
+def strip_markdown_code(text):
+    """Remove frontmatter, fenced code blocks, and inline code spans."""
+    if text.startswith('---\n'):
+        parts = text.split('\n---\n', 1)
+        if len(parts) == 2:
+            text = parts[1]
+    text = re.sub(r'```[\s\S]*?```', '', text)
+    text = re.sub(r'``[\s\S]*?``', '', text)
+    return re.sub(r'`[^`\n]+`', '', text)
+
+
 def validate_sources(content):
-    """Require exact reference membership, translation parity and valid relrefs."""
+    """Require exact reference membership, translation parity, linkTitle, safe placeholders and valid relrefs."""
     errors = []
     pages = {p.relative_to(content).as_posix(): p.read_text() for p in content.rglob('*.md')}
     english = {p for p in pages if not re.search(r'\.[a-z]{2}(?:-[a-z]+)?\.md$', p)}
@@ -45,11 +69,15 @@ def validate_sources(content):
             path = f'docs/reference/{command}{suffix}'
             text = pages.get(path, '')
             frontmatter = text.split('---', 2)[1] if text.startswith('---\n') else ''
+            if not re.search(rf'(?m)^linkTitle:\s*["\']?{re.escape(command)}["\']?\s*$', frontmatter):
+                errors.append(f'{path}: missing or mismatched linkTitle {command}')
             for old in LEGACY.get(command, ()):
                 if f'/docs/reference/{old}/' not in frontmatter:
                     errors.append(f'{path}: missing legacy alias {old}')
 
-    for path, text in pages.items():
+    for path, text in sorted(pages.items()):
+        for placeholder in PLACEHOLDER_RE.findall(strip_markdown_code(text)):
+            errors.append(f'{path}: unescaped placeholder {placeholder} outside backticks')
         is_zh = path.endswith('.zh.md')
         for ref in re.findall(r'\{\{[<%]\s*relref\s+["\']([^"\']+)["\']\s*[>%]\}\}', text):
             target = ref.split('#', 1)[0]
@@ -73,10 +101,12 @@ def validate_sources(content):
 class Page(HTMLParser):
     def __init__(self, text):
         super().__init__()
-        self.ids, self.links, self.indexes, self.text = set(), [], [], []
+        self.ids, self.links, self.indexes, self.text, self.bad_tags = set(), [], [], [], set()
         self.feed(text)
 
     def handle_starttag(self, tag, attrs):
+        if tag in HTML_PLACEHOLDER_TAGS:
+            self.bad_tags.add(tag)
         attrs = dict(attrs)
         if 'id' in attrs:
             self.ids.add(attrs['id'])
@@ -119,6 +149,8 @@ def validate(root, base, required=None):
     indexes = set()
     for path, page in pages.items():
         rel = path.relative_to(root).as_posix()
+        for tag in sorted(page.bad_tags):
+            errors.append(f'{rel}: unescaped placeholder tag <{tag}> rendered in HTML')
         source = base + (rel[:-10] if rel.endswith('index.html') else rel)
         for link in page.links:
             target, anchor = local_target(source, link)

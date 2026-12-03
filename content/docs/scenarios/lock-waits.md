@@ -6,25 +6,24 @@ weight: 10
 
 ## Find the chain
 
-Use `lock --tree` to see relationships before focusing on a PID or table. A queued DDL request can delay later queries before it holds its requested lock. A direct blocker is not always the root holder.
+Use `lock --tree` first to see the full dependency hierarchy before narrowing to one PID or table. A queued DDL request can delay later queries before it holds its requested lock, and a direct blocker is not always the root holder.
 
 ```bash
 kbdiag lock --tree
-kbdiag lock 28415
-kbdiag lock --table kb_s1.blocked
-kbdiag session 28415
+kbdiag lock <pid>
+kbdiag lock --table public.orders
+kbdiag session <pid>
 kbdiag txn
 ```
-These PIDs and object names come from the November 29 V8 lab capture; substitute the current evidence. A snapshot may change between calls. PID/table filters focus the displayed chain while global findings can still cover all collected locks. Cross-database lock OIDs are not resolved as current-database tables.
+
+Snapshots can change between commands. `--table` and `<pid>` filter displayed chains while `[GLOBAL FINDINGS]` still evaluates all collected lock rows; blocker edge resolution itself is capped globally at 50 waiting PIDs. Cross-database lock OIDs are not resolved against tables in other databases.
 
 ## Inspect the owner
 
-`session <pid>` shows identity, current/last SQL, state and transaction age. `idle in transaction` is an open transaction, not proof that it blocks anyone. Confirm held/requested locks and inspect `txn` for old or prepared transactions. A prepared transaction can hold locks after its originating session disappears.
+`session <pid>` displays full SQL (or `[LAST SQL]` when `idle in transaction`), waits, held/requested locks, and transaction age. `idle in transaction` shows an open transaction, not proof that it blocks anyone. Check `txn` for aged open transactions or prepared `2PC` transactions that can hold locks after their session closes.
 
 ## Verify before acting
 
-The retained S1 captures show holder 28415 and queued DDL 28438 on V8; V9 has its own independent capture. See exact matrices in the cards. Standby smoke is not a standby blocking injection. Ordinary-user visibility may be masked and a missing chain is not proof of no blocking.
+Without monitoring privileges (`sys_monitor`), SQL for other users is masked; where wait-start timestamps are unavailable (such as versions relying on `state_change`), wait durations can also be hidden and yield `UNKNOWN` (while V9 `sys_locks.waitstart` may still expose wait duration even with SQL redacted). Coordinate with the application or transaction owner before committing, rolling back, or cancelling a backend; `kbdiag` never executes session termination.
 
-Coordinate with the transaction owner before deciding on commit, rollback or cancellation. kbdiag does not terminate sessions or run those operations.
-
-[Lock evidence and matrix]({{< relref "/docs/reference/lock" >}}) · [Session evidence]({{< relref "/docs/reference/session" >}}) · [Transaction horizons]({{< relref "/docs/reference/txn" >}})
+[Lock evidence and rules]({{< relref "/docs/reference/lock" >}}) · [Session evidence]({{< relref "/docs/reference/session" >}}) · [Transaction horizons]({{< relref "/docs/reference/txn" >}})

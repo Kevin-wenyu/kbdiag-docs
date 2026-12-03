@@ -11,10 +11,10 @@ weight: 30
 ```bash
 git clone https://github.com/Kevin-wenyu/kbdiag.git
 cd kbdiag
-GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -o kbdiag ./cmd/kbdiag
+GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-X main.version=2.0.0" -o kbdiag ./cmd/kbdiag
 scp kbdiag kingbase@db-host:~/kbdiag
 ```
-在主机使用获准的 OS 账号，运行 `chmod +x ~/kbdiag`，再用 `~/kbdiag --version` 确认安装版本。
+在主机使用获准的 OS 账号，运行 `chmod +x ~/kbdiag`，再用 `~/kbdiag --version` 确认版本（编译时未传 `-ldflags "-X main.version=..."` 时会显示 `dev`）。
 
 ## 2. 连接 {#connection}
 

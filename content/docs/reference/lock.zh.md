@@ -1,26 +1,39 @@
 ---
-title: "lock"
+title: "lock：锁阻塞链与 DDL 队列诊断"
+linkTitle: "lock"
 description: "查看锁等待、阻塞树与 DDL 队列前置者。"
 weight: 40
 aliases: ["/docs/reference/locks/"]
 ---
 
-定位持锁源头、等待队列以及被挡住但正阻断后续读写的 DDL 前置请求。
+定位持锁源头、等待队列以及被挡住但正阻断后续读写的 DDL 前置请求。只读安全：不中断持锁会话，也不释放任何锁。
 
-## 常用命令
+## 用法
 
 ```bash
-kbdiag lock                             # 阻塞者与等待队列汇总
-kbdiag lock --tree                      # 完整阻塞树与 DDL 队列前置者
-kbdiag lock 91815                       # 聚焦与 PID 91815 相连的阻塞链
-kbdiag lock --table public.orders       # 按表过滤相关阻塞链
-kbdiag lock --tree --limit 100          # 调整等待行数上限（0 表示不限制）
+kbdiag lock                       # 阻塞者与等待队列汇总
+kbdiag lock --tree                # 阻塞层级树与 DDL 前置请求
+kbdiag lock 91815                 # 聚焦展示与 PID 91815 相连的链
+kbdiag lock --table public.orders # 聚焦展示涉及目标表的阻塞链
+kbdiag lock --tree --limit 100    # 调整等待行展示上限（0 不限制）
 ```
 
-- `--lock-wait-warn <秒>` 调整等锁告警阈值（默认 `10` 秒）。
-- 使用 `lock <pid>` 或 `--table` 时，顶部 `[GLOBAL FINDINGS]` 反映全局告警，`[BLOCKERS]`、`[WAITING]` 和 `[NEXT]` 只保留关联链。
+## 常用参数
 
-## 输出示例
+| 参数 | 说明 |
+|---|---|
+| `--tree` | 输出阻塞层级树并标出 `[DDL queue predecessor]` |
+| `--table <name>` | 按表筛选展示的阻塞链（仅解析当前库或共享对象名） |
+| `--lock-wait-warn <秒>` | 触发 `WARN` 的等锁阈值（默认 `10` 秒） |
+| `--limit <N>` | 限制展示等待行数（`0` 不限）；全局阻塞关系采集上限为 50 个等待 PID |
+
+## 判定与输出解读
+
+- **`WARN`（`exit=1`）**：等锁时长达到 `--lock-wait-warn`（默认 `10` 秒），包括被未提交两阶段提交（`2PC`）长期阻塞的场景。
+- **`UNKNOWN`（`exit=3`）**：非监控账号看不到他人等锁时长时返回 `UNKNOWN`；注意 `lock <pid>` 与 `--table` 仅在采集后筛选输出与 `[NEXT]`，`[GLOBAL FINDINGS]` 仍按全实例判定，且不突破全局 50 等待 PID 的采边上限。
+- **V8R6 与 V9 差异**：无 `sys_locks.waitstart` 的版本按 `state_change` 显示上界估算 `<=Ns (est.)`。
+
+## 实测示例（KES V9 主库，通过 `--lock-wait-warn 1 --tree` 触发，80 列）
 
 ```text
 locks  WARN  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321, db=test,
@@ -59,13 +72,8 @@ locks  WARN  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321, db=test,
   - inspect blocker: kbdiag session 91817
 ```
 
-- **`[root holder]` / `[DDL queue predecessor]`**：前者标出链路最顶端的直接持锁者，后者标出正在排队但已挡住后续请求的 `AccessExclusiveLock`。
-- **估算等锁与权限限制**：无 `sys_locks.waitstart` 的版本（如 KES V8R6）显示 `<=Ns (est.)` 上界估算值；非监控账号看不到他人等锁时长时返回 `UNKNOWN`（退出码 `3`）。
+## 关联命令
 
-## 告警规则与下一步
-
-| 现象 / 触发条件 | 级别 | 下一步 |
-|---|---|---|
-| 等锁超过 `10s`（`--lock-wait-warn`） | `WARN` | `kbdiag session <源头PID>`、`kbdiag lock --tree` |
-| 被未提交的两阶段事务（`2PC`）阻塞 | `WARN` | `kbdiag txn` |
-| 等待 PID 超 50 个预算（`[partial]`） | 提示 | 用 `kbdiag lock <pid>` 或 `--table <表名>` 缩小排查范围 |
+- [`kbdiag session`]({{< relref "/docs/reference/session" >}}) — 钻取根持锁 PID 的事务状态与完整 SQL
+- [`kbdiag txn`]({{< relref "/docs/reference/txn" >}}) — 排查未完成 `2PC` 或超长事务持锁源头
+- [`kbdiag progress`]({{< relref "/docs/reference/progress" >}}) — 排查 `CREATE INDEX CONCURRENTLY` 等待旧快照情况

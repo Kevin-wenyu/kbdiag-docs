@@ -1,5 +1,6 @@
 ---
 title: "progress：长耗时维护操作进度"
+linkTitle: "progress"
 description: "查看正在进行的 VACUUM、CREATE INDEX、CLUSTER / VACUUM FULL 与 KES CHECKPOINT 阶段进度。"
 weight: 60
 ---
@@ -42,6 +43,6 @@ progress  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321, db=test,
 
 ## 关联命令
 
-- `kbdiag lock` — `CREATE INDEX CONCURRENTLY` 卡在等待事务时排查阻塞源
-- `kbdiag vacuum` — 当前库死元组与 autovacuum 开关检查
-- `kbdiag checkpoint` — 检查点触发频率、fsync 与 bgwriter 状态
+- [`kbdiag lock`]({{< relref "/docs/reference/lock" >}}) — `CREATE INDEX CONCURRENTLY` 卡在等待事务时排查阻塞源
+- [`kbdiag vacuum`]({{< relref "/docs/reference/vacuum" >}}) — 当前库死元组与 autovacuum 开关检查
+- [`kbdiag checkpoint`]({{< relref "/docs/reference/checkpoint" >}}) — 检查点触发频率、fsync 与 bgwriter 状态

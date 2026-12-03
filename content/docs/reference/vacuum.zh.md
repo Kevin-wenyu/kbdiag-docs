@@ -1,5 +1,6 @@
 ---
 title: "vacuum：死元组与 autovacuum 诊断"
+linkTitle: "vacuum"
 description: "检查当前库死元组、autovacuum 触发阈值、正在运行的 vacuum 及全局开关。"
 weight: 100
 aliases: ["/docs/reference/maint/"]
@@ -28,7 +29,7 @@ kbdiag vacuum --json
 ## 判定与输出解读
 
 - **`WARN`（`exit=1`）**：全局开关关闭（`vacuum.disabled`），或表级关闭了 `autovacuum_enabled=off` 且死元组已超过 `threshold + scale_factor * reltuples`（`vacuum.table_disabled`）。
-- **`UNKNOWN`（`exit=3`）**：未能采集参数开关（含备库参数失败）或因 `track_counts=off` 跳过表统计。
+- **`UNKNOWN`（`exit=3`）**：`vacuum.settings` / `vacuum.progress` 采集失败或跳过（含备库参数失败），或因 `track_counts=off` 跳过表统计。
 - **`OK`（`exit=0`）**：开关开启且无禁用表超线；表过线（`due=yes`）但 `autovacuum=on` 属正常排队队列，不报错。备库上表统计与清理进度均为 `not_applicable`。
 
 ## 实测示例（KES V9 主库，80 列）
@@ -64,6 +65,6 @@ vacuum  WARN  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321, db=test,
 
 ## 关联命令
 
-- `kbdiag freeze` — 事务号年龄与冻结余量排查
-- `kbdiag txn` — 排查阻塞死元组回收的最老事务
-- `kbdiag slots` — 排查拉住 `xmin` 视界的复制槽
+- [`kbdiag freeze`]({{< relref "/docs/reference/freeze" >}}) — 事务号年龄与冻结余量排查
+- [`kbdiag txn`]({{< relref "/docs/reference/txn" >}}) — 排查阻塞死元组回收的最老事务
+- [`kbdiag slots`]({{< relref "/docs/reference/slots" >}}) — 排查拉住 `xmin` 视界的复制槽

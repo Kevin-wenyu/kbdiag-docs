@@ -1,26 +1,39 @@
 ---
-title: "lock"
+title: "lock: blocking chains and DDL queue predecessors"
+linkTitle: "lock"
 description: "Inspect lock waits, blocker trees, and DDL queue predecessors."
 weight: 40
 aliases: ["/docs/reference/locks/"]
 ---
 
-Find who holds locks, who is waiting in the queue, and whether a blocked DDL request is stalling downstream reads or writes.
+Find who holds locks, who is waiting in the queue, and whether a blocked DDL request is stalling downstream reads or writes. Read-only: never terminates holders or drops locks.
 
 ## Usage
 
 ```bash
-kbdiag lock                             # active blockers and waiters summary
-kbdiag lock --tree                      # blocking hierarchy + DDL queue predecessors
-kbdiag lock 91815                       # focus on the chain connected to PID 91815
-kbdiag lock --table public.orders       # focus on chains touching one table
-kbdiag lock --tree --limit 100          # raise waiter display cap (--limit 0 for all)
+kbdiag lock                       # active blockers and waiters summary
+kbdiag lock --tree                # blocking hierarchy + DDL predecessors
+kbdiag lock 91815                 # focus display on chains touching PID 91815
+kbdiag lock --table public.orders # focus display on chains for one table
+kbdiag lock --tree --limit 100    # raise waiter display cap (0 for all)
 ```
 
-- `--lock-wait-warn <sec>` sets the wait threshold for `WARN` (default `10`).
-- With `lock <pid>` or `--table`, `[GLOBAL FINDINGS]` summarizes the whole instance while `[BLOCKERS]`, `[WAITING]`, and `[NEXT]` stay focused on that chain.
+## Key Options
 
-## Example output
+| Option | Effect |
+|---|---|
+| `--tree` | Render blocking hierarchy and highlight `[DDL queue predecessor]` nodes |
+| `--table <name>` | Filter displayed chains to one relation (resolved within current database) |
+| `--lock-wait-warn <sec>` | Wait duration threshold for `WARN` (default `10`s) |
+| `--limit <N>` | Cap rendered waiter rows (`0` unlimited); blocker edge lookup samples up to 50 global waiting PIDs |
+
+## Verdict & Reading Output
+
+- **`WARN` (`exit=1`)**: Waiting lock duration `>= --lock-wait-warn` (default `10`s), including waits blocked by an uncommitted prepared transaction (`2PC`).
+- **`UNKNOWN` (`exit=3`)**: Non-monitoring users unable to read wait times see `UNKNOWN`; probe collection caps blocker edge lookups at 50 waiting PIDs globally (`--table` and `<pid>` filter display after collection without expanding the 50-PID global edge budget).
+- **V8R6 vs V9**: Versions lacking `sys_locks.waitstart` estimate upper-bound waits as `<=Ns (est.)` from `state_change`.
+
+## Example (KES V9 Primary, `--lock-wait-warn 1 --tree`, `COLUMNS=80`)
 
 ```text
 locks  WARN  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321, db=test,
@@ -59,13 +72,8 @@ locks  WARN  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321, db=test,
   - inspect blocker: kbdiag session 91817
 ```
 
-- **`[root holder]` / `[DDL queue predecessor]`**: highlights the top unblocked session and any waiting `AccessExclusiveLock` blocking subsequent requests behind it.
-- **Estimated waits on V8**: on versions without `sys_locks.waitstart`, waits appear as `<=Ns (est.)` derived from `state_change` (upper bound). Non-monitoring users see `UNKNOWN` (`exit 3`) when wait times are redacted.
+## Related Commands
 
-## Alerts & next steps
-
-| Condition | Level | Next step |
-|---|---|---|
-| Lock wait `>= 10s` (`--lock-wait-warn`) | `WARN` | `kbdiag session <root_pid>`, `kbdiag lock --tree` |
-| Blocked by a prepared transaction (`2PC`) | `WARN` | `kbdiag txn` |
-| Partial blocker lookup (`>50` waiting PIDs) | Info | Narrow scope with `kbdiag lock <pid>` or `--table <table>` |
+- [`kbdiag session`]({{< relref "/docs/reference/session" >}}) — inspect the root holder PID's transaction state and full SQL
+- [`kbdiag txn`]({{< relref "/docs/reference/txn" >}}) — investigate `2PC` prepared transactions or long open blockers
+- [`kbdiag progress`]({{< relref "/docs/reference/progress" >}}) — check whether an index build or vacuum is waiting on snapshots

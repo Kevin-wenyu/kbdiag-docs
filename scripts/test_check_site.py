@@ -54,6 +54,11 @@ class ValidationTests(unittest.TestCase):
             errors, _, _ = module.validate(Path(directory), 'https://example.com/site/', {})
             self.assertIn('No HTML files: run Hugo first', errors)
 
+    def test_placeholder_tag_in_html_rejected_while_table_allowed(self):
+        self.assertEqual(self.check('<table><tr><td>ok</td></tr></table>'), [])
+        errors = self.check('<p>run kbdiag session <pid></p>')
+        self.assertTrue(any('<pid>' in e for e in errors))
+
 
 class SourceTests(unittest.TestCase):
     def fixture(self, root):
@@ -63,7 +68,7 @@ class SourceTests(unittest.TestCase):
                 path = root/'docs/reference'/(command+suffix)
                 path.parent.mkdir(parents=True, exist_ok=True)
                 aliases = [f'/docs/reference/{old}/' for old in module.LEGACY.get(command, ())]
-                text = '---\ntitle: '+command+'\naliases: '+json.dumps(aliases)+'\n---\n\nUsage example.\n'
+                text = '---\ntitle: '+command+'\nlinkTitle: '+json.dumps(command)+'\naliases: '+json.dumps(aliases)+'\n---\n\nUsage example.\n'
                 path.write_text(text)
             (root/'docs/reference'/('_index'+suffix)).write_text('---\ntitle: Reference\n---\n')
 
@@ -132,6 +137,25 @@ class SourceTests(unittest.TestCase):
     def test_content_requires_no_historical_commit_marker(self):
         # The fixture has no evidence commit hash or fixed PID; source validation is structural.
         self.assertEqual(self.inspect()[0], [])
+
+    def test_missing_or_wrong_link_title_rejected(self):
+        def mutate(root):
+            path = root/'docs/reference/status.zh.md'
+            path.write_text(path.read_text().replace('linkTitle: "status"', 'linkTitle: "status：错误"'))
+        self.assertTrue(any('linkTitle status' in e for e in self.inspect(mutate)[0]))
+
+    def test_unescaped_placeholder_rejected_outside_backticks(self):
+        def ok_mutate(root):
+            with (root/'docs/reference/session.md').open('a') as f:
+                f.write('\nUse `session <pid>` or `` `lock --table <table>` ``.\n```bash\nkbdiag session <pid>\n```\n')
+        self.assertEqual(self.inspect(ok_mutate)[0], [])
+
+        def bad_mutate(root):
+            with (root/'docs/reference/session.md').open('a') as f:
+                f.write('\nRun session <pid> or --table <table> directly.\n')
+        errors = self.inspect(bad_mutate)[0]
+        self.assertTrue(any('<pid>' in e for e in errors))
+        self.assertTrue(any('<table>' in e for e in errors))
 
 
 class BuildTests(unittest.TestCase):

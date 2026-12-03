@@ -6,7 +6,7 @@ weight: 40
 
 先运行 `kbdiag status` 和 `kbdiag check`，核对目标、覆盖与节点角色，再沿一条证据链排查。
 
-- [锁等待：lock --tree → session <pid> → txn]({{< relref "/docs/scenarios/lock-waits" >}})
-- [慢 SQL：session waits → sql top → sql show --id=<int64>]({{< relref "/docs/scenarios/slow-sql" >}})
+- [锁等待：`` `lock --tree` `` → `` `session <pid>` `` → `` `txn` ``]({{< relref "/docs/scenarios/lock-waits" >}})
+- [慢 SQL：`` `session waits` `` → `` `sql top` `` → `` `sql show --id=<int64>` ``]({{< relref "/docs/scenarios/slow-sql" >}})
 
-存储与视界问题继续查 `space`、`wal archive`、`slots`、`vacuum`、`freeze`、`object table [name]`；场景流程不授权自动修复。
+存储与视界问题继续查 `space`、`wal archive`、`slots`、`vacuum`、`freeze`、`object table [name]`；所有场景流程均只读，不自动执行变更。

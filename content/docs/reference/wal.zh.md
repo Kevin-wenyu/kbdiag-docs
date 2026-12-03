@@ -1,5 +1,6 @@
 ---
 title: "wal：WAL 体量、保留与归档状态"
+linkTitle: "wal"
 description: "检查 WAL 位点、sys_wal 目录大小、阻止回收的因素（复制槽/保留段）及归档进程健康度。"
 weight: 120
 aliases: ["/docs/reference/archive/"]
@@ -31,7 +32,8 @@ kbdiag wal archive --json
   - **`UNKNOWN`（`exit=3`）**：非监控账号（如 `kbdiag_ro`）跳过 `sys_ls_waldir()` / `sys_ls_archive_statusdir()`。
 - **`wal archive`**：
   - **`WARN`（`exit=1`）**：归档已启用（主库非 `off`，或备库为 `always`）且有 `archive_command`，但最近一次失败晚于最近成功（或从未成功），告警 `archive.failing`。
-  - **`OK`（`exit=0`）**：归档正常、未开启（`off` 或备库 `on`），或仅 `archive.ready` 因权限跳过（排队计数仅供展示，不判定）。
+  - **`OK`（`exit=0`）**：归档正常或未启用（`off` 或备库 `on`）。
+  - **`UNKNOWN`（`exit=3`）**：`archive.status` 或 `archive.ready` 采集失败或权限跳过。
 
 ## 实测示例（KES V9 主库，80 列）
 
@@ -69,6 +71,6 @@ archive  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
 
 ## 关联命令
 
-- `kbdiag slots` — 排查非活跃复制槽拉住 WAL 与 `xmin`
-- `kbdiag checkpoint` — 检查点触发比例与 bgwriter / backend 刷盘
-- `kbdiag space` — 排查 `data_directory`、`sys_wal` 与表空间磁盘余量
+- [`kbdiag slots`]({{< relref "/docs/reference/slots" >}}) — 排查非活跃复制槽拉住 WAL 与 `xmin`
+- [`kbdiag checkpoint`]({{< relref "/docs/reference/checkpoint" >}}) — 检查点触发比例与 bgwriter / backend 刷盘
+- [`kbdiag space`]({{< relref "/docs/reference/space" >}}) — 排查 `data_directory`、`sys_wal` 与表空间磁盘余量

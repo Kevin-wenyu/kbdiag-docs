@@ -1,5 +1,6 @@
 ---
 title: "cluster：repmgr 集群拓扑与同步模式"
+linkTitle: "cluster"
 description: "默认连接 esrep 库核对 repmgr 节点拓扑、本节点角色一致性、repmgr.conf 同步配置及最近事件。"
 weight: 160
 ---
@@ -24,11 +25,11 @@ kbdiag cluster --json
 
 ## 判定与输出解读
 
-- **`FAIL`（`exit=2`）**：存在双主（`cluster.split_brain`）或 repmgr 记录与实例真实恢复角色冲突（`cluster.role_mismatch`）。
-- **`WARN`（`exit=1`）**：备库未挂上主库（`cluster.follower_detached`）、节点处于非活跃状态（`cluster.node_inactive`），或 `repmgr.conf` 要求同步模式但 `synchronous_standby_names` 为空/未恢复（`cluster.sync_degraded`）。
-- **`UNKNOWN`（`exit=3`）**：目标库无 `repmgr` schema、权限不足（如 `kbdiag_ro`）或无法读取本机 `repmgr.conf`；终端较窄时 `[NODES]` 与 `[EVENTS]` 会自动切换为紧凑卡片格式。
+- **`WARN`（`exit=1`）**：`cluster.primaries`（repmgr 记录多个活跃主库）、`cluster.role_mismatch`（repmgr 角色与内核恢复状态冲突）、`cluster.inactive`（存在非活跃节点）、`cluster.detached`（repmgr 显示活跃备库但主库无对应流复制连接），或 `cluster.sync_degraded`（`repmgr.conf` 配置同步模式但 `synchronous_standby_names` 为空）。
+- **`UNKNOWN`（`exit=3`）**：无法匹配本节点、权限不足（如 `kbdiag_ro`）、无法读取本机 `repmgr.conf`（包括远程 TCP 连接跳过本机文件读取）或主库下游复制采集失败；窄终端下 `[NODES]` 与 `[EVENTS]` 自动切换紧凑卡片。
+- **`OK`（`exit=0`）**：repmgr 拓扑、内核主备角色与同步模式一致，或当前库未安装 `repmgr` 元数据 schema（计为 `not_applicable`）。
 
-## 实测示例（KES V9 主库，80 列）
+## 实测示例（KES V9 主库节选，80 列）
 
 ```text
 cluster  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321, db=esrep,
@@ -51,10 +52,11 @@ cluster  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321, db=esrep,
   showing 3 of 20 collected (latest first; --events-limit 0 shows all collected)
   2026-11-28T00:04:35Z  node1  child_node_reconnect  ok=yes
     standby node "node2" (ID: 2) has reconnected after 1384 seconds
+  ...
 ```
 
 ## 关联命令
 
-- `kbdiag repl` — 查看内核流复制连接与回放延迟
-- `kbdiag slots` — 检查承载集群备库的物理/逻辑复制槽
-- `kbdiag wal` — 查看 WAL 保留与归档状态
+- [`kbdiag repl`]({{< relref "/docs/reference/repl" >}}) — 查看内核流复制连接与回放延迟
+- [`kbdiag slots`]({{< relref "/docs/reference/slots" >}}) — 检查承载集群备库的物理/逻辑复制槽
+- [`kbdiag wal`]({{< relref "/docs/reference/wal" >}}) — 查看 WAL 保留与归档状态
