@@ -55,6 +55,6 @@ weight: 10
 
 ## Connection and exit codes
 
-Use `-h`/`--host`, `-p`, `-d` and `-U` to specify the target instance (password via `PGPASSWORD` or `~/.pgpass`); use `--help` for command usage. `--json` emits machine-readable output.
+Use `-h`/`--host`, `-p`, `-d`, `-U`, `-W`/`--password` and `--sslmode` to specify the target instance (precedence: explicit CLI flag > `KINGBASE_*` > `PG*` > defaults; password via `-W`, `KINGBASE_PASSWORD`, `PGPASSWORD` or `~/.pgpass`); use `--help` for command usage. `--json` emits machine-readable output.
 
 Exit codes: `0` OK, `1` WARN, `2` FAIL, `3` UNKNOWN, `64` usage error, `69` connection failure.

@@ -18,7 +18,7 @@ scp kbdiag kingbase@db-host:~/kbdiag
 
 ## 2. 连接 {#connection}
 
-默认参数为 `-h /tmp`、`-p 54321`、`-d test`、`-U system`（本地 socket 为 `/tmp/.s.KINGBASE.54321`）。远程 TCP 连接使用 `-h <hostname>`，查看帮助请用 `--help`。密码从 `PGPASSWORD` 或 `~/.pgpass` 读取。`--timeout` 限制单条 SQL 超时，`--total-timeout` 限制整个命令的总超时。
+默认参数为 `-h /tmp`、`-p 54321`、`-d test`、`-U system`（本地 socket 为 `/tmp/.s.KINGBASE.54321`）。优先级为：显式命令行参数 > `KINGBASE_*` > `PG*` > 默认值（支持 `KINGBASE_HOST`/`PGHOST`、`KINGBASE_PORT`/`PGPORT`、`KINGBASE_DATABASE`/`PGDATABASE`、`KINGBASE_USER`/`PGUSER`、`KINGBASE_PASSWORD`/`PGPASSWORD`、`PGSSLMODE`）。远程 TCP 连接使用 `-h <hostname>`，交互式终端无回显输密使用 `-W`/`--password`，SSL 模式使用 `--sslmode`，查看帮助请用 `--help`。密码也可从 `KINGBASE_PASSWORD`、`PGPASSWORD` 或 `~/.pgpass` 读取。`--timeout` 限制单条 SQL 超时，`--total-timeout` 限制整个命令的总超时。若服务端要求 `scram-sm3` 国密认证，kbdiag 会明确报错并引导改走本地 Unix socket 或兼容认证通道。
 
 使用已获准的监控账号。`sys_monitor` 能解除普通账号不可见的字段；权限不足会明确报告，不会默认为空。TCP 连接不能提供数据库主机本地文件系统测量。
 
@@ -32,7 +32,7 @@ echo $?
 ~/kbdiag lock --tree
 ~/kbdiag sql top
 ```
-HTML 报告默认不保存原始业务 SQL，并以 `0600` 权限原子写入，分享前建议先核对内容。详细输出结构见 [读懂输出]({{< relref "/docs/get-started/reading-results" >}})。
+HTML 报告默认不保存原始业务 SQL 并脱敏配置凭据（密码、连接串、环境变量密钥等），以 `0600` 权限原子写入，分享前建议先核对内容。详细输出结构见 [读懂输出]({{< relref "/docs/get-started/reading-results" >}})。
 
 ## 4. 读退出码 {#exit-codes}
 
