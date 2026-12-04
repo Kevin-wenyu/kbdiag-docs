@@ -55,6 +55,6 @@ weight: 10
 
 ## 连接参数与退出码
 
-使用 `-h`/`--host`、`-p`、`-d`、`-U` 指定目标实例（密码来自 `PGPASSWORD` 或 `~/.pgpass`），查看帮助请用 `--help`。`--json` 输出结构化 JSON 结果。
+使用 `-h`/`--host`、`-p`、`-d`、`-U`、`-W`/`--password` 和 `--sslmode` 指定目标实例（优先级：显式参数 > `KINGBASE_*` > `PG*` > 默认值；密码来自 `-W`、`KINGBASE_PASSWORD`、`PGPASSWORD` 或 `~/.pgpass`），查看帮助请用 `--help`。`--json` 输出结构化 JSON 结果。
 
 退出码：`0` OK、`1` WARN、`2` FAIL、`3` UNKNOWN、`64` 用法错误、`69` 连接失败。

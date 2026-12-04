@@ -18,7 +18,7 @@ On the host, use your approved OS account and `chmod +x ~/kbdiag`. Run `~/kbdiag
 
 ## 2. Connect {#connection}
 
-Defaults: `-h /tmp`, `-p 54321`, `-d test`, `-U system` (Unix socket `/tmp/.s.KINGBASE.54321`). Use `-h <hostname>` for TCP connections, and `--help` for command help. Passwords are read from `PGPASSWORD` or `~/.pgpass`. `--timeout` bounds each query and `--total-timeout` bounds the whole command.
+Defaults: `-h /tmp`, `-p 54321`, `-d test`, `-U system` (Unix socket `/tmp/.s.KINGBASE.54321`). Precedence is explicit CLI flag > `KINGBASE_*` > `PG*` > default (`KINGBASE_HOST`/`PGHOST`, `KINGBASE_PORT`/`PGPORT`, `KINGBASE_DATABASE`/`PGDATABASE`, `KINGBASE_USER`/`PGUSER`, `KINGBASE_PASSWORD`/`PGPASSWORD`, `PGSSLMODE`). Use `-h <hostname>` for TCP connections, `-W`/`--password` for no-echo TTY password prompts, `--sslmode` to set SSL mode, and `--help` for command help. Passwords are also read from `KINGBASE_PASSWORD`, `PGPASSWORD`, or `~/.pgpass`. `--timeout` bounds each query and `--total-timeout` bounds the whole command. If the server requires `scram-sm3` authentication, kbdiag reports guidance to use a local Unix socket or a compatible authentication channel.
 
 Use an approved monitoring account. `sys_monitor` can reveal fields hidden from ordinary users; a missing privilege is reported, not silently treated as empty. TCP cannot provide local database-host filesystem measurements.
 
@@ -32,7 +32,7 @@ echo $?
 ~/kbdiag lock --tree
 ~/kbdiag sql top
 ```
-The HTML report omits raw SQL by default and writes atomically with `0600` permissions. Review it before sharing. See [Read results]({{< relref "/docs/get-started/reading-results" >}}) for output format and exit code details.
+The HTML report omits raw SQL and configuration credentials (passwords, connection URIs, env secrets) by default and writes atomically with `0600` permissions. Review it before sharing. See [Read results]({{< relref "/docs/get-started/reading-results" >}}) for output format and exit code details.
 
 ## 4. Read exit codes {#exit-codes}
 
