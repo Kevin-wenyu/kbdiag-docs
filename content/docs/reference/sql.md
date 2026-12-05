@@ -29,7 +29,7 @@ kbdiag sql show -- -8006383000735440858    # negative positional ID after --
 
 ## Verdict & Reading Output
 
-- **`OK` (`exit=0`)**: Collected requested cumulative metrics and active match status cleanly; equal `queryid` entries across different `(dbid, userid)` pairs stay separate, never summed.
+- **`OK` (`exit=0`)**: Collected requested cumulative metrics and active match status cleanly; equal `queryid` entries across different `(dbid, userid)` pairs stay separate, never summed. When `--sql-db` and `--sql-user` are both omitted on `sql top`, `[STATEMENTS]` prints an explicit `scope: instance-wide across all databases` line while keeping `[HEADER]`'s `db=` as the connection database.
 - **`UNKNOWN` (`exit=3`)**: `sys_stat_statements` missing/`track=none` with no rows, hidden `queryid` for non-monitoring accounts, or missing `sys_stat_activity.queryid` capability (e.g. KES V8R6, where `sql show` explicitly marks active matching unavailable).
 - **Cumulative window caveat**: Counters accumulate since the last statistics reset (or retain older rows when `sys_stat_statements.track=none`).
 

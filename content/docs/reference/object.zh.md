@@ -15,6 +15,7 @@ kbdiag object                                     # 按 schema/类型汇总（�
 kbdiag object summary --schema app --exact        # 有限预算内开启精确测量
 kbdiag object table --schema app --by=dead        # size | rows | dead | seq_scan
 kbdiag object table app.orders                    # 单表 6 维线索与索引明细
+kbdiag object index app.idx_orders_created        # 单索引薄画像（扫描、定义、所属父表）
 kbdiag object index --schema app --unused         # 零扫描索引列表（仅供排查参考）
 kbdiag object seq --schema app                    # 按剩余容量风险排序序列
 ```
@@ -25,15 +26,15 @@ kbdiag object seq --schema app                    # 按剩余容量风险排序�
 |---|---|
 | `object` / `object summary` | 按 schema 与对象类型统计数量和估算体积 |
 | `object table [name]` | 按维度排序表（`--by=size\|rows\|dead\|seq_scan`、`--partitioned`）或 6 维钻取单表 |
-| `object index [name]` | 排序索引（`--by=size\|scans`、`--unused`、`--invalid`）或检查单索引状态 |
+| `object index [name]` | 排序索引（`--by=size\|scans`、`--unused`、`--invalid`）或按作用域唯一解析单索引明细（`obj.index.detail`；传目标名时不可混用 `--unused`/`--invalid`，退出码 `64`） |
 | `object seq [name]` | 检查序列数据类型上限与剩余可分配容量 |
-| `--schema`、`--all-schemas`、`--exact` | 限定 schema 范围；主动启用精确体积探测（默认预算 `--exact-budget 20`） |
+| `--schema`、`--all-schemas`、`--exact` | 限定 schema 范围；主动启用精确测量（`pg_relation_size`/`pg_table_size`，备库索引扫描列保留 `NULL`） |
 
 ## 判定与输出解读
 
 - **`FAIL`（`exit=2`）**：非循环序列耗尽（`seq.exhausted`，剩余 `0`）；若开启了序列缓存（`cache_size > 1`），报告会注明既有会话缓存用完前仍可能短暂插入成功，而新分配已立即失败。
-- **`WARN`（`exit=1`）**：存在失效/未就绪索引，或表级禁用 autovacuum 且死元组超线（仍有剩余容量的序列只作展示排序，待耗尽才触发 `FAIL`）。
-- **`UNKNOWN`（`exit=3`）**：`--exact` 超出 `--exact-budget` 预算（明确标在 `[COVERAGE]`，不静默漏测）、备库查 `--unused`（扫描计数仅限本机）、受限序列无权读取，或单表 `size`/`indexes` 探针采集失败。
+- **`WARN`（`exit=1`）**：索引失效或未就绪（`obj.index_invalid`），或表级禁用 autovacuum 且死元组超线（单索引画像仅呈现客观计数与定义，绝不虚构膨胀率或 `DROP INDEX` 建议）。
+- **`UNKNOWN`（`exit=3`）**：`--exact` 超出预算或加锁超时、目标索引未找到或跨 schema 同名歧义（`obj.index_not_found` / `obj.index_ambiguous`，即使 `--all-schemas` 也不自动猜测）、备库查 `--unused`、受限序列无权读取或部分探针缺失。
 
 ## 实测示例（KES V9 主库节选，80 列）
 

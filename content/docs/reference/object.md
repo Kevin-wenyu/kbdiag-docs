@@ -15,6 +15,7 @@ kbdiag object                                     # schema & type est. summary
 kbdiag object summary --schema app --exact        # bounded exact sizing
 kbdiag object table --schema app --by=dead        # size | rows | dead | seq_scan
 kbdiag object table app.orders                    # 6-clue single-table inspect
+kbdiag object index app.idx_orders_created        # thin single-index profile (scan, def, parent table)
 kbdiag object index --schema app --unused         # zero-scan index review list
 kbdiag object seq --schema app                    # sequences ordered by range
 ```
@@ -25,15 +26,15 @@ kbdiag object seq --schema app                    # sequences ordered by range
 |---|---|
 | `object` / `object summary` | Inventory object counts and estimated size by schema and relation kind |
 | `object table [name]` | Rank tables (`--by=size\|rows\|dead\|seq_scan`, `--partitioned`) or inspect one table in 6 clues |
-| `object index [name]` | Rank indexes (`--by=size\|scans`, `--unused`, `--invalid`) or inspect one index |
+| `object index [name]` | Rank indexes (`--by=size\|scans`, `--unused`, `--invalid`) or inspect one uniquely resolved index (`obj.index.detail`; `--unused`/`--invalid` cannot be combined with a target name, exit `64`) |
 | `object seq [name]` | Check integer/range exhaustion risk across sequences |
-| `--schema`, `--all-schemas`, `--exact` | Filter schema scope; opt in to locked/exact `pg_table_size` within `--exact-budget` (default `20`) |
+| `--schema`, `--all-schemas`, `--exact` | Filter schema scope; opt in to locked/exact `pg_relation_size` / `pg_table_size` within `--exact-budget` (default `20`; standby scan counters remain `NULL`) |
 
 ## Verdict & Reading Output
 
 - **`FAIL` (`exit=2`)**: Exhausted non-cycling sequence (`seq.exhausted`) with `0` remaining values; for cached sequences (`cache_size > 1`), existing backends may continue briefly until their local cache depletes while new allocations already fail.
-- **`WARN` (`exit=1`)**: Invalid/unready indexes or autovacuum disabled past dead-tuple threshold (sequences with remaining capacity remain informational until exhausted).
-- **`UNKNOWN` (`exit=3`)**: `--exact` exceeded `--exact-budget` (marked in `[COVERAGE]` instead of silent truncation), `--unused` run on a standby (node-local scan counters), `object seq` missing privilege on restricted sequences, or incomplete single-table size/index probes.
+- **`WARN` (`exit=1`)**: Invalid/unready/non-live indexes (`obj.index_invalid`) or autovacuum disabled past dead-tuple threshold (single-index view presents factual profile only without bloat or `DROP INDEX` guesses).
+- **`UNKNOWN` (`exit=3`)**: `--exact` exceeded budget or failed on lock, missing or ambiguous multi-schema index target (`obj.index_not_found`, `obj.index_ambiguous`, even with `--all-schemas`), `--unused` run on a standby (node-local scan counters), restricted sequences, or incomplete probes.
 
 ## Example (KES V9 Primary, excerpt, `COLUMNS=80`)
 

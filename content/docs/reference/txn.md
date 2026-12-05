@@ -11,25 +11,30 @@ Identify long-running transactions, unfinished two-phase commits (`2PC`), and th
 
 ```bash
 kbdiag txn                              # open txns, 2PCs, and oldest horizon holder
+kbdiag txn --xid=9007199254740993       # drill down one XID (owner vs horizon_reference)
+kbdiag txn --gid='app_tx_01'            # drill down one prepared 2PC by exact raw GID
 kbdiag txn --xact-warn 600 --prepared-warn 600
 kbdiag txn --limit 20                   # display cap (0 for all; rules judge all)
-kbdiag txn --json                       # raw 64-bit XIDs and raw 2PC GIDs
+kbdiag txn --json                       # raw 64-bit XID strings (txn.target) and raw 2PC GIDs
 ```
 
 ## Key Options
 
 | Option | Effect |
 |---|---|
+| `--xid <uint64>` | Drill down into one positive uint64 transaction ID, separating actual owners (`backend_xid`, `2PC`) from snapshot/slot horizon references |
+| `--gid <string>` | Drill down into one prepared (`2PC`) transaction by exact untrimmed GID |
 | `--xact-warn <sec>` | WARN age threshold for open transactions (default `300`s) |
 | `--prepared-warn <sec>` | WARN age threshold for prepared `2PC` transactions (default `900`s) |
 | `--limit <N>` | Max open-transaction rows rendered (`0` unlimited; prepared `2PC` rows remain unlimited and verdict evaluates all rows) |
-| `--json` | Emit structured JSON (`session.activity`, `txn.prepared`, `slot.list`, raw GIDs and XIDs) |
+| `--json` | Emit structured JSON (`txn.target`, `session.activity`, `txn.prepared`, `slot.list`, raw GIDs and string 64-bit XIDs) |
 
 ## Verdict & Reading Output
 
-- **`WARN` (`exit=1`)**: `txn.long` (open transaction age `>= --xact-warn`, default `300`s) or `txn.prepared` (`2PC` age `>= --prepared-warn`, default `900`s).
-- **`UNKNOWN` (`exit=3`)**: `session.activity` unavailable/masked or primary `txn.prepared` probe failed.
-- **Horizon & standby rules**: `[OVERVIEW]` compares `backend_xid`, `backend_xmin`, `2PC` XIDs, and slot `xmin` together (tie-breaking in favor of actual transaction writers over snapshot retainers). On standbys, `txn.prepared` reports `not_applicable`; check `2PC` on the primary. Never commit or roll back a prepared `2PC` without checking its coordinator first.
+- **`WARN` (`exit=1`)**: `txn.long`, `txn.prepared`, or confirmed blocking waits involving the target transaction.
+- **`UNKNOWN` (`exit=3`)**: `session.activity` unavailable/masked, missing probes, target not found (`txn.not_found`), `--gid` run on a standby (`txn.prepared = not_applicable`), or `blocked_by=[0]` ambiguity when multiple concurrent `2PC`s are active (never blindly misattributed).
+- **Usage error (`exit=64`)**: `--xid` and `--gid` together, `--xid <= 0`/non-decimal, or empty `--gid=""`.
+- **Owner vs horizon isolation**: Sessions or slots holding only `backend_xmin` / `slot.xmin` / `catalog_xmin` are reported cleanly as `horizon_reference` without inheriting that session's own `xact_age_s` or SQL as the target's fault. On standbys, check `2PC` on the primary and never commit/roll back without consulting the coordinator.
 
 ## Example (KES V9 Primary, `--xact-warn 1 --prepared-warn 1`, `COLUMNS=80`)
 

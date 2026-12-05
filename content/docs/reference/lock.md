@@ -30,7 +30,7 @@ kbdiag lock --tree --limit 100    # raise waiter display cap (0 for all)
 ## Verdict & Reading Output
 
 - **`WARN` (`exit=1`)**: Waiting lock duration `>= --lock-wait-warn` (default `10`s), including waits blocked by an uncommitted prepared transaction (`2PC`).
-- **`UNKNOWN` (`exit=3`)**: Non-monitoring users unable to read wait times see `UNKNOWN`; probe collection caps blocker edge lookups at 50 waiting PIDs globally (`--table` and `<pid>` filter display after collection without expanding the 50-PID global edge budget).
+- **`UNKNOWN` (`exit=3`)**: Non-monitoring users unable to read wait times see `UNKNOWN`; probe collection caps blocker edge lookups at 50 waiting PIDs globally (`--table` and `<pid>` filter display after collection without expanding the 50-PID global edge budget). In `lock --tree`, nodes beyond the edge budget (`BlockedBy == nil`) are labeled `[blocker unprobed]` (or `[root holder; blocker unprobed]` if they also block downstream waiters) rather than `[no visible blocker at snapshot]`.
 - **V8R6 vs V9**: Versions lacking `sys_locks.waitstart` estimate upper-bound waits as `<=Ns (est.)` from `state_change`.
 
 ## Example (KES V9 Primary, `--lock-wait-warn 1 --tree`, `COLUMNS=80`)

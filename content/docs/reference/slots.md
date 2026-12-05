@@ -5,26 +5,29 @@ description: "List replication slots, active PIDs, retained WAL bytes, xmin/cata
 weight: 150
 ---
 
-Reads `sys_replication_slots` and computes retained WAL from the current insert LSN (primary) or replay LSN (standby). Read-only: never drops or modifies replication slots.
+Reads `sys_replication_slots` and computes retained WAL from the current insert LSN (primary) or replay LSN (standby), or drills down into a single slot with `kbdiag slots <name>`. Read-only: never drops or modifies replication slots.
 
 ## Usage
 
 ```bash
 kbdiag slots
-kbdiag slots --json
+kbdiag slots repmgr_slot_2          # single-slot L2 profile (plugin, xmin, wal_status)
+kbdiag slots repmgr_slot_2 --json
 ```
 
 ## Key Options
 
 | Option | Effect |
 |---|---|
-| `--json` | Emit structured JSON (`slot.list` including `xmin`, `catalog_xmin`, `restart_lsn`, `retained_wal_bytes`) |
+| `[name]` | Inspect one replication slot (`slot.detail`, including `plugin`, `database`, `temporary`, `confirmed_flush_lsn`, and `wal_status` when supported by server version) |
+| `--json` | Emit structured JSON (`slot.list` and `slot.detail`) |
 
 ## Verdict & Reading Output
 
-- **`WARN` (`exit=1`)**: `slot.inactive` when a replication slot is `active = false`. Output highlights retained WAL plus any `xmin` (vacuum horizon) or `catalog_xmin` (logical catalog horizon) held back, sorted with inactive horizon blockers first.
-- **`OK` (`exit=0`)**: No inactive slots (or no slots configured).
-- **`UNKNOWN` (`exit=3`)**: Probe failure or timeout. When `slot.list` succeeds, a non-NULL `restart_lsn` with a missing LSN diff still displays `retained WAL unknown` (and `active = false` triggers `WARN`).
+- **`WARN` (`exit=1`)**: `slot.inactive` when a replication slot is `active = false`, or `slot.wal_lost` with `wal_status = unreserved`. Output highlights retained WAL plus any `xmin` / `catalog_xmin` blockers (`kbdiag txn --xid <id>`).
+- **`FAIL` (`exit=2`)**: `slot.wal_lost` when `wal_status = lost` (required WAL segments are already gone).
+- **`OK` (`exit=0`)**: Active healthy slots (or no slots configured when listing all slots). On versions without `sys_replication_slots.wal_status` (e.g. KES V8R6), single-slot view shows an explicit version capability note rather than falsely triggering `UNKNOWN` or `Redacted`.
+- **`UNKNOWN` (`exit=3`)**: Probe failure, timeout, or target slot not found (`slot.not_found`, `slot.detail.status="ok"`, `rows=[]`).
 
 ## Example (KES V9 Primary, `COLUMNS=80`)
 
