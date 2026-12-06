@@ -1,11 +1,11 @@
 ---
 title: "命令组合测试矩阵"
 linkTitle: "命令矩阵"
-description: "基于 MECE 原则的 kbdiag v2.1.0 全量命令与参数组合基线，同步回归验证脚本。"
+description: "基于 MECE 原则的 kbdiag 全量命令与参数组合基线，同步回归验证脚本。"
 weight: 50
 ---
 
-本页由 `e2e/matrix/cases.json` 自动生成，覆盖 **28 个可见命令路径**（100% 参数标志位与 0 重复，通过 `TestMECECommandMatrixCoverage` 机械校验）以及 **17 个隐藏兼容路由**，共 **118 条用例**。
+本页由 `e2e/matrix/cases.json` 自动生成，覆盖 **28 个可见命令路径**（100% 参数标志位与 0 重复，通过 `TestMECECommandMatrixCoverage` 机械校验）以及 **17 个隐藏兼容路由**，共 **119 条用例**。
 
 - 查看核心排查入口：[命令手册]({{< relref "/docs/reference" >}})
 - 查看输出约定与判定等级：[读懂证据]({{< relref "/docs/get-started/reading-results" >}})
@@ -92,7 +92,8 @@ weight: 50
 | `freeze-scope-conflict` | `kbdiag freeze --schema=kbdiag_lab_s1 --all-schemas` | `本机` | `64` | 确认 freeze 范围选项冲突时在访问数据库前返回用法错误。 | [freeze]({{< relref "/docs/reference/freeze" >}}) |
 | `sql-top-by-temp` | `kbdiag sql top --by=temp --sql-db=kbdiag_lab_shop --limit=5` | `主库` / `system` (`kbdiag_lab_shop`) | `0, 3` | 验证按临时块溢写排序及库级作用域提示。 | [sql]({{< relref "/docs/reference/sql" >}}) |
 | `sql-top-by-mean` | `kbdiag sql top --by=mean --limit=5` | `主库` / `system` (`kbdiag_lab_shop`) | `0, 3` | 验证 sql top 按平均耗时排序。 | [sql]({{< relref "/docs/reference/sql" >}}) |
-| `object-table-target-exact` | `kbdiag object table kbdiag_lab_s1.item_ref --exact` | `主库` / `system` (`kbdiag_lab_shop`) | `0, 1, 3` | 定点钻取单张带 schema 前缀的表并启用 --exact 精确大小。 | [object]({{< relref "/docs/reference/object" >}}) |
+| `object-table-target-exact` | `kbdiag object table kbdiag_lab_s1.item_ref --exact` | `本机` / `system` (`test`) | `64` | 单表定点查询时在连库前拒绝 --exact 等列表专用参数。 | [object]({{< relref "/docs/reference/object" >}}) |
+| `object-table-target` | `kbdiag object table kbdiag_lab_s1.item_ref` | `主库` / `system` (`kbdiag_lab_shop`) | `0, 1, 3` | 按 6 维线索定点钻取单张带 schema 前缀的表。 | [object]({{< relref "/docs/reference/object" >}}) |
 | `object-index-target-invalid` | `kbdiag object index idx_bad_unique` | `主库` / `system` (`kbdiag_lab_shop`) | `1` | 精准命中失效索引 idx_bad_unique 并返回 WARN (1)。 | [object]({{< relref "/docs/reference/object" >}}) |
 | `object-index-target-ambiguous` | `kbdiag object index idx_shared` | `主库` / `system` (`kbdiag_lab_shop`) | `3` | 确认跨 schema 重名索引报错 obj.index_ambiguous 并退出 3。 | [object]({{< relref "/docs/reference/object" >}}) |
 | `object-index-target-standby-null` | `kbdiag object index idx_orders_merchant_created` | `备库` / `system` (`kbdiag_lab_shop`) | `0, 1` | 验证备库单索引钻取将 5 项扫描计数标为 NULL (standby)。 | [object]({{< relref "/docs/reference/object" >}}) |

@@ -6,12 +6,12 @@ weight: 90
 aliases: ["/docs/reference/obj/", "/docs/reference/table/", "/docs/reference/top-objects/", "/docs/reference/seq/"]
 ---
 
-先用 `object` / `object summary` 盘点当前库对象分布，再通过 `object table [name]`、`object index [name]`、`object seq [name]` 深入检查。可重复指定 `--schema`，或用 `--all-schemas` 包含系统 schema。只读安全：绝不执行 `VACUUM` 或 `DROP INDEX`。
+先用 `object` / `object summary` 盘点当前库对象分布，再通过 `object table [name]`、`object index [name]`、`object seq [name]` 深入检查。默认排除系统内置 schema（含 `sys_hm` 与 `kdb_schedule`），同时在摘要中统计对象总数并列出空 schema；可重复指定 `--schema`，或用 `--all-schemas` 包含系统 schema。只读安全：绝不执行 `VACUUM` 或 `DROP INDEX`。
 
 ## 用法
 
 ```bash
-kbdiag object                                     # 按 schema/类型汇总（无锁估算）
+kbdiag object                                     # 按 schema/类型汇总（无锁估算 + 总计）
 kbdiag object summary --schema app --exact        # 有限预算内开启精确测量
 kbdiag object table --schema app --by=dead        # size | rows | dead | seq_scan
 kbdiag object table app.orders                    # 单表 6 维线索与索引明细
@@ -24,11 +24,11 @@ kbdiag object seq --schema app                    # 按剩余容量风险排序�
 
 | 命令 / 参数 | 说明 |
 |---|---|
-| `object` / `object summary` | 按 schema 与对象类型统计数量和估算体积 |
-| `object table [name]` | 按维度排序表（`--by=size\|rows\|dead\|seq_scan`、`--limit N` 默认 `20` / `0` 不限、`--partitioned`）或 6 维钻取单表 |
+| `object` / `object summary` | 按 schema 与对象类型统计数量和估算体积，并汇总对象总数与空 schema |
+| `object table [name]` | 按维度排序表（`--by=size\|rows\|dead\|seq_scan`、`--limit N` 默认 `20` / `0` 不限、`--partitioned`）或 6 维钻取单表（传 `[name]` 时传入列表专用参数返回退出码 `64`） |
 | `object index [name]` | 排序索引（`--by=size\|scans`、`--limit N` 默认 `20` / `0` 不限、`--unused`、`--invalid`）或按作用域唯一解析单索引明细（`obj.index.detail`；传目标名时不可混用 `--unused`/`--invalid`，退出码 `64`） |
 | `object seq [name]` | 检查序列数据类型上限与剩余可分配容量（`--limit N` 默认 `20` / `0` 不限） |
-| `--schema`、`--all-schemas`、`--exact` | 限定 schema 范围；主动启用精确测量（`pg_relation_size`/`pg_table_size`，备库索引扫描列保留 `NULL`） |
+| `--schema`、`--all-schemas`、`--exact` | 限定 schema 范围；主动启用精确测量（`pg_relation_size`/`pg_table_size`，备库索引扫描列保留 `NULL`；`[NEXT]` 透传 `-d` 与连接上下文） |
 
 ## 判定与输出解读
 

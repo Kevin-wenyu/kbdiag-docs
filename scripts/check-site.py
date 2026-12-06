@@ -21,8 +21,10 @@ CORE = {route: () for route in (
     '', 'docs/', 'docs/about/', 'docs/features/', 'docs/get-started/',
     'docs/get-started/reading-results/', 'docs/scenarios/',
     'docs/scenarios/slow-sql/', 'docs/scenarios/lock-waits/', 'docs/reference/',
+    'docs/command-matrix/',
     *(f'docs/reference/{command}/' for command in sorted(COMMANDS)),
 )}
+MANIFEST_PATH = Path(__file__).resolve().parent.parent / 'cli-manifest.json'
 
 
 PLACEHOLDER_NAMES = (
@@ -49,9 +51,31 @@ def strip_markdown_code(text):
     return re.sub(r'`[^`\n]+`', '', text)
 
 
-def validate_sources(content):
-    """Require exact reference membership, translation parity, linkTitle, safe placeholders and valid relrefs."""
+def validate_manifest(manifest_path):
     errors = []
+    if not manifest_path.is_file():
+        return [f'Missing pinned CLI manifest: {manifest_path.name}']
+    try:
+        entries = json.loads(manifest_path.read_text())
+    except (OSError, ValueError) as exc:
+        return [f'Invalid CLI manifest {manifest_path.name}: {exc}']
+    visible_top = set()
+    for entry in entries:
+        if entry.get('hidden'):
+            continue
+        parts = entry.get('path', '').split()
+        if len(parts) == 2 and parts[0] == 'kbdiag':
+            visible_top.add(parts[1])
+    if visible_top != COMMANDS:
+        errors.append(
+            f'Manifest command drift: missing={sorted(COMMANDS - visible_top)}, extra={sorted(visible_top - COMMANDS)}'
+        )
+    return errors
+
+
+def validate_sources(content, manifest_path=MANIFEST_PATH):
+    """Require exact reference membership, manifest parity, translation parity, linkTitle, safe placeholders and valid relrefs."""
+    errors = validate_manifest(manifest_path) if manifest_path is not None else []
     pages = {p.relative_to(content).as_posix(): p.read_text() for p in content.rglob('*.md')}
     english = {p for p in pages if not re.search(r'\.[a-z]{2}(?:-[a-z]+)?\.md$', p)}
     chinese = {p[:-6] + '.md' for p in pages if p.endswith('.zh.md')}
