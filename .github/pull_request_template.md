@@ -1,10 +1,20 @@
-## 变更说明
-- 简要描述本文档 PR 的内容与关联的 `kbdiag` 主仓提交。
+## 验收标准
+<!-- 写明本次文档站变更的校验标准（如 check-site.py / Hugo 构建 / 链接数），不可留空 -->
 
-## 一致性与站点校验清单
-- [ ] **主仓同步**：若本变更涉及命令、子命令、参数、默认值、输出格式或退出码，已在 `kbdiag` 主仓运行 `python3 scripts/sync-cli-docs.py --write --docs-repo ../kbdiag-docs`（或 `export_docs.py`）并同步 `cli-manifest.json`。
-- [ ] **本地构建与对账**：
-  - [ ] `python3 -m unittest discover -s scripts -p 'test_*.py'`
-  - [ ] `hugo --cleanDestinationDir --gc --minify --panicOnWarning`
-  - [ ] `python3 scripts/check-site.py --skip-build`
-- [ ] **发布合入**：若面向用户发布，已将 `v2` 合入 `main` 并推送。
+## 用户批准
+<!-- 粘贴用户确认原话与时间戳（YYYY-MM-DD HH:MM），或写“内部门禁/文档维护（无行为变更）” -->
+
+## 影响清单
+- [ ] 文档（`content/` / `data/` / `README.md`）
+- [ ] 配置与站点元数据（`hugo.yaml` / CI / 脚本）
+- [ ] 测试（`scripts/test_*.py`）
+- [ ] 双仓（`kbdiag`，勾选本项时须在下方附对应 PR 或提交引用）
+
+## 验证证据
+<!-- 粘贴实际执行过的命令与真实输出摘要（如 unittest / hugo / check-site.py） -->
+
+## NOT RUN 项
+<!-- 明确列出未运行项与原因；全部覆盖可填 None -->
+
+## 风险与回滚
+<!-- 说明潜在影响面及回滚方式 -->
