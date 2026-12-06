@@ -22,7 +22,7 @@ kbdiag sql show -- -8006383000735440858    # 负数位置参数前需加 --
 
 | 参数 | 说明 |
 |---|---|
-| `sql` / `sql top` | 排序累计消耗（`--by=time\|mean\|calls\|io\|temp`，`--limit N`） |
+| `sql` / `sql top` | 排序累计消耗（`--by=time\|mean\|calls\|io\|temp`，`--limit N` 默认 `20`；`--limit=0` 仅解除展示上限，判定仍覆盖全部记录） |
 | `sql show --id=<int64>` | 展示单条语句累计画像，并关联共享该 `queryid` 的当前活跃会话 |
 | `--sql-db`、`--sql-user` | 过滤统计条目所属库与用户（不改变连接自身的 `-d` / `-U`） |
 | `--json` | 输出结构化 JSON（`sql.top`、`sql.show`、`sql.show.active`） |

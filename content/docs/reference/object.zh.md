@@ -25,9 +25,9 @@ kbdiag object seq --schema app                    # 按剩余容量风险排序�
 | 命令 / 参数 | 说明 |
 |---|---|
 | `object` / `object summary` | 按 schema 与对象类型统计数量和估算体积 |
-| `object table [name]` | 按维度排序表（`--by=size\|rows\|dead\|seq_scan`、`--partitioned`）或 6 维钻取单表 |
-| `object index [name]` | 排序索引（`--by=size\|scans`、`--unused`、`--invalid`）或按作用域唯一解析单索引明细（`obj.index.detail`；传目标名时不可混用 `--unused`/`--invalid`，退出码 `64`） |
-| `object seq [name]` | 检查序列数据类型上限与剩余可分配容量 |
+| `object table [name]` | 按维度排序表（`--by=size\|rows\|dead\|seq_scan`、`--limit N` 默认 `20` / `0` 不限、`--partitioned`）或 6 维钻取单表 |
+| `object index [name]` | 排序索引（`--by=size\|scans`、`--limit N` 默认 `20` / `0` 不限、`--unused`、`--invalid`）或按作用域唯一解析单索引明细（`obj.index.detail`；传目标名时不可混用 `--unused`/`--invalid`，退出码 `64`） |
+| `object seq [name]` | 检查序列数据类型上限与剩余可分配容量（`--limit N` 默认 `20` / `0` 不限） |
 | `--schema`、`--all-schemas`、`--exact` | 限定 schema 范围；主动启用精确测量（`pg_relation_size`/`pg_table_size`，备库索引扫描列保留 `NULL`） |
 
 ## 判定与输出解读
