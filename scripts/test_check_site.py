@@ -170,6 +170,7 @@ class BuildTests(unittest.TestCase):
     def test_default_validation_requires_successful_clean_hugo_build(self):
         with patch.object(module, 'validate_sources', return_value=([], 30, 30)), \
              patch.object(module, 'validate_reconciliation', return_value=[]), \
+             patch.object(module, 'validate_examples_and_format', return_value=[]), \
              patch.object(module.subprocess, 'run') as run, \
              patch.object(module, 'validate', return_value=([], 101, 5403)), \
              patch('sys.argv', ['check-site.py']), contextlib.redirect_stdout(io.StringIO()):
@@ -183,6 +184,7 @@ class BuildTests(unittest.TestCase):
     def test_build_failure_rejects_stale_public_output(self):
         with patch.object(module, 'validate_sources', return_value=([], 30, 30)), \
              patch.object(module, 'validate_reconciliation', return_value=[]), \
+             patch.object(module, 'validate_examples_and_format', return_value=[]), \
              patch.object(module.subprocess, 'run') as run, \
              patch.object(module, 'validate') as validate, \
              patch('sys.argv', ['check-site.py']), contextlib.redirect_stdout(io.StringIO()):
@@ -293,6 +295,20 @@ class ReconciliationTests(unittest.TestCase):
             readme.write_text(readme.read_text().replace('**18**', '**17**'))
             errors = module.validate_reconciliation(root, root / 'cli-manifest.json')
             self.assertTrue(any('stale 17-command' in e for e in errors))
+
+    def test_repo_examples_and_format_pass(self):
+        self.assertEqual(module.validate_examples_and_format(self.REPO_ROOT, self.REPO_ROOT / 'cli-manifest.json'), [])
+
+    def test_invalid_example_flag_and_legacy_verify_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'cli-manifest.json').write_text((self.REPO_ROOT / 'cli-manifest.json').read_text())
+            ref = root / 'content/docs/reference/repl.md'
+            ref.parent.mkdir(parents=True, exist_ok=True)
+            ref.write_text('```text\n[NEXT]\n  verify: kbdiag slots --bogus-flag\n```\nRun `kbdiag status --bogus`.\n')
+            errors = module.validate_examples_and_format(root, root / 'cli-manifest.json')
+            self.assertTrue(any('verify: kbdiag' in e for e in errors))
+            self.assertTrue(any('--bogus' in e for e in errors))
 
 if __name__=='__main__':
     unittest.main()

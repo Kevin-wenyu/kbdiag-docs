@@ -44,12 +44,12 @@ txn  WARN  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
 
 [WARN] txn.long  session 92181 has had a transaction open for 2s, now idle in
   transaction
-  verify: kbdiag session 92181  # what it is running, which locks it holds,
+  kbdiag session 92181  # what it is running, which locks it holds,
     whether it blocks anyone
 
 [WARN] txn.prepared  two-phase transaction kbdiag_txn_2pc_day3 prepared 1s ago
   and not finished, holding back the vacuum horizon
-  verify: kbdiag txn --json  # check the 2PC coordinator in database test for
+  kbdiag txn --json  # check the 2PC coordinator in database test for
     the intended outcome before COMMIT PREPARED or ROLLBACK PREPARED
 
 [OVERVIEW]

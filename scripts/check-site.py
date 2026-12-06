@@ -4,6 +4,7 @@ import argparse
 import json
 import posixpath
 import re
+import shlex
 import subprocess
 from html.parser import HTMLParser
 from pathlib import Path
@@ -286,6 +287,147 @@ def validate_reconciliation(repo_root, manifest_path=MANIFEST_PATH):
     return errors
 
 
+def _validate_cli_invocation(raw_cmd, cmd_flags, source_label):
+    """Validate one 'kbdiag ...' invocation against manifest routes and flags."""
+    line = raw_cmd.split('\n', 1)[0]
+    line = re.sub(r'\s+#.*$', '', line).strip()
+    for sep in (' | ', ' > ', ' >> ', ' 2>&1', ' && ', '; '):
+        if sep in line:
+            line = line.split(sep, 1)[0].strip()
+    m = re.match(r'^(?:~/|\./)?kbdiag(?:\s+(.*))?$', line)
+    if not m:
+        return None
+    rest = (m.group(1) or '').strip()
+    if not rest or rest == '...' or rest.startswith('<'):
+        return None
+    try:
+        toks = shlex.split(rest)
+    except ValueError:
+        toks = rest.split()
+    if not toks:
+        return None
+
+    short_flags = {'-h': 'host', '-p': 'port', '-d': 'dbname', '-U': 'user', '-W': 'password', '-v': 'version'}
+    value_flags = {'-h', '--host', '-p', '--port', '-d', '--dbname', '-U', '--user', '--sslmode', '--timeout', '--total-timeout'}
+    bool_flags = {'-W', '--password', '--json', '--debug', '--help', '--version', '-v', '--tree', '--all', '--wide', '--exact', '--all-schemas', '--partitioned', '--unused', '--invalid', '--html-raw-sql'}
+
+    used_flags = []
+    cmd_toks = []
+    i = 0
+    while i < len(toks):
+        t = toks[i]
+        if t == '--':
+            break
+        if t.startswith('-'):
+            fl = t.split('=', 1)[0]
+            used_flags.append(fl)
+            if '=' not in t and fl in value_flags:
+                i += 2
+                continue
+            if '=' not in t and fl not in bool_flags and i + 1 < len(toks) and not toks[i + 1].startswith('-'):
+                i += 2
+                continue
+            i += 1
+            continue
+        candidate = 'kbdiag ' + ' '.join(cmd_toks + [t])
+        if not cmd_toks or candidate in cmd_flags:
+            cmd_toks.append(t)
+        i += 1
+
+    if not cmd_toks:
+        if any(f in {'--help', '--version', '-v'} for f in used_flags):
+            return None
+        return f'{source_label}: unrecognized root invocation {raw_cmd!r}'
+
+    cpath = 'kbdiag ' + ' '.join(cmd_toks)
+    if cpath not in cmd_flags:
+        if ('kbdiag ' + cmd_toks[0]) in cmd_flags:
+            cpath = 'kbdiag ' + cmd_toks[0]
+        else:
+            return f'{source_label}: unknown command route {cpath!r} in {raw_cmd!r}'
+
+    allowed = cmd_flags[cpath]
+    for fl in used_flags:
+        if fl in ('--version', '-v'):
+            return f'{source_label}: {fl} is root-only, invalid on {cpath!r}'
+        fname = short_flags.get(fl, fl.lstrip('-'))
+        if fname not in allowed:
+            return f'{source_label}: unknown flag {fl!r} for {cpath!r} in {raw_cmd!r}'
+    return None
+
+
+def validate_examples_and_format(repo_root, manifest_path=MANIFEST_PATH):
+    """Validate CLI examples against manifest routes/flags and reject legacy verify: prefixes."""
+    if not manifest_path.is_file():
+        return []
+    try:
+        entries = json.loads(manifest_path.read_text())
+    except (OSError, ValueError):
+        return []
+
+    cmd_flags = {}
+    for entry in entries:
+        flags = set(entry.get('flags') or [])
+        cmd_flags[entry['path']] = flags
+        parts = entry['path'].split()
+        for alias in (entry.get('aliases') or []):
+            cmd_flags[' '.join(parts[:-1] + [alias])] = flags
+
+    errors = []
+    # 1. Home YAML code snippets & legacy prefix ban
+    for rel in ('data/home/en.yaml', 'data/home/zh.yaml'):
+        path = repo_root / rel
+        if not path.is_file():
+            continue
+        raw = path.read_text()
+        if 'verify: kbdiag' in raw:
+            errors.append(f'{rel}: contains legacy "verify: kbdiag" prefix')
+        try:
+            data = json.loads(raw)
+        except ValueError:
+            continue
+        snippets = (data.get('code-plate', {}).get('code') or '').splitlines()
+        for item in data.get('capabilities', {}).get('items') or []:
+            for ln in item.get('visual', {}).get('lines') or []:
+                snippets.append(ln.get('text') or '')
+        for snip in snippets:
+            if re.match(r'^\s*(?:~/|\./)?kbdiag\b', snip):
+                err = _validate_cli_invocation(snip.strip(), cmd_flags, rel)
+                if err:
+                    errors.append(err)
+
+    # 2. Markdown docs examples & legacy verify: prefix ban on reference cards
+    content_docs = repo_root / 'content' / 'docs'
+    if content_docs.is_dir():
+        for md in sorted(content_docs.rglob('*.md')):
+            rel = md.relative_to(repo_root).as_posix()
+            text = md.read_text()
+            if '/reference/' in rel and re.search(r'(?m)^\s*verify:\s*kbdiag\b', text):
+                errors.append(f'{rel}: contains legacy "verify: kbdiag" prefix')
+
+            # Fenced code blocks
+            in_fence = False
+            for lineno, line in enumerate(text.splitlines(), 1):
+                stripped = line.strip()
+                if stripped.startswith('```'):
+                    in_fence = not in_fence
+                    continue
+                if in_fence:
+                    cand = re.sub(r'^\s*(?:\$\s*)?', '', line)
+                    if re.match(r'^(?:~/|\./)?kbdiag\s+\S', cand):
+                        err = _validate_cli_invocation(cand, cmd_flags, f'{rel}:{lineno}')
+                        if err:
+                            errors.append(err)
+                else:
+                    for span in re.findall(r'`([^`\n]+)`', line):
+                        if re.match(r'^(?:~/|\./)?kbdiag\s+\S', span.strip()):
+                            err = _validate_cli_invocation(span.strip(), cmd_flags, f'{rel}:{lineno}')
+                            if err:
+                                errors.append(err)
+
+    return errors
+
+
 def validate_sources(content, manifest_path=MANIFEST_PATH):
     """Require exact reference membership, manifest parity, translation parity, linkTitle, safe placeholders and valid relrefs."""
     errors = validate_manifest(manifest_path) if manifest_path is not None else []
@@ -458,8 +600,10 @@ def main():
     parser.add_argument('--base-url', default='https://kevin-wenyu.github.io/kbdiag-docs/')
     parser.add_argument('--skip-build', action='store_true', help='Validate an already clean-built site (e.g. CI)')
     args = parser.parse_args()
+    repo_root = args.content.resolve().parent
     errors, en_count, zh_count = validate_sources(args.content)
-    errors.extend(validate_reconciliation(args.content.resolve().parent, MANIFEST_PATH))
+    errors.extend(validate_reconciliation(repo_root, MANIFEST_PATH))
+    errors.extend(validate_examples_and_format(repo_root, MANIFEST_PATH))
     if not args.skip_build:
         try:
             build = subprocess.run(['hugo', '--minify', '--cleanDestinationDir', '--panicOnWarning',
