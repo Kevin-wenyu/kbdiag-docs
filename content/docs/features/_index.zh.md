@@ -1,6 +1,6 @@
 ---
 title: "功能总览"
-description: "按问题和作用域选择 17 个规范命令。"
+description: "按问题和作用域选择 18 个规范命令。"
 weight: 20
 ---
 
@@ -27,6 +27,7 @@ weight: 20
 | 命令 | 用途 / 深钻 |
 |---|---|
 | [`sql`]({{< relref "/docs/reference/sql" >}}) | `sql top`；`sql show --id=<int64>`；累计统计 |
+| [`profile`]({{< relref "/docs/reference/profile" >}}) | 有界时间窗秒级采样（`--duration`，1s–60s） |
 
 ## 存储与对象 {#group-3}
 
@@ -57,4 +58,4 @@ weight: 20
 
 `session`、`lock`、`txn`、`progress`、`repl`、`slots`、`server` 面向当前连接实例；锁对象名仅解析当前库或共享对象。`object`、`vacuum` 面向当前库；`freeze` 同时展示全实例库龄与当前库表龄；`space` 含仅限本机 Unix socket 采集的文件系统证据。`cluster` 读取 repmgr 元数据库（默认为 `esrep`）。
 
-`sql` 基于 `sys_stat_statements` 累计统计按 `(dbid, userid, queryid)` 独立排序，不是慢查询日志。
+`sql` 基于 `sys_stat_statements` 累计统计按 `(dbid, userid, queryid)` 独立排序，不是慢查询日志。`profile` 则在短时有界窗口内采样全实例 WAL、分库增量与等待事件分布。

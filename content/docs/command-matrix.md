@@ -5,7 +5,7 @@ description: "MECE-enumerated CLI command and flag matrix for kbdiag, synced wit
 weight: 50
 ---
 
-Generated directly from `e2e/matrix/cases.json`, covering **28 visible command paths** (100% flag coverage, zero duplicates, enforced by `TestMECECommandMatrixCoverage`) plus **17 hidden compatibility aliases** (**119 cases total**).
+Generated directly from `e2e/matrix/cases.json`, covering **29 visible command paths** (100% flag coverage, zero duplicates, enforced by `TestMECECommandMatrixCoverage`) plus **17 hidden compatibility aliases** (**124 cases total**).
 
 - Command cards: [Command reference]({{< relref "/docs/reference" >}})
 - Output conventions & verdicts: [Read results]({{< relref "/docs/get-started/reading-results" >}})
@@ -98,6 +98,11 @@ Generated directly from `e2e/matrix/cases.json`, covering **28 visible command p
 | `object-index-target-ambiguous` | `kbdiag object index idx_shared` | `primary` / `system` (`kbdiag_lab_shop`) | `3` | Confirm unqualified multi-schema index returns obj.index_ambiguous and exit 3. | [object]({{< relref "/docs/reference/object" >}}) |
 | `object-index-target-standby-null` | `kbdiag object index idx_orders_merchant_created` | `standby` / `system` (`kbdiag_lab_shop`) | `0, 1` | Verify standby index detail reports NULL (standby) for all 5 scan counters. | [object]({{< relref "/docs/reference/object" >}}) |
 | `object-index-empty-target` | `kbdiag object index ''` | `host` | `64` | Reject empty positional index target before connecting with exit 64. | [object]({{< relref "/docs/reference/object" >}}) |
+| `B-profile-primary` | `kbdiag profile --duration=3s` | `primary` / `system` (`kbdiag_lab_shop`) | `0, 1, 3` | Sample 3s of primary database counter deltas, WAL generation rate, and wait events. | [profile]({{< relref "/docs/reference/profile" >}}) |
+| `B-profile-standby` | `kbdiag profile --duration=3s` | `standby` / `system` (`test`) | `0, 1, 3` | Sample 3s of standby replay throughput and database delta activity. | [profile]({{< relref "/docs/reference/profile" >}}) |
+| `B-profile-ro` | `kbdiag profile --duration=3s` | `primary` / `kbdiag_lab_order` (`kbdiag_lab_shop`) | `0, 1, 3` | Verify non-monitor behavior preserves database deltas while honestly reporting redacted wait observations. | [profile]({{< relref "/docs/reference/profile" >}}) |
+| `B-profile-duration-invalid` | `kbdiag profile --duration=0s` | `host` | `64` | Reject invalid --duration values before prompting or connecting. | [profile]({{< relref "/docs/reference/profile" >}}) |
+| `B-profile-duration-exceeds-budget` | `kbdiag profile --duration=10s --total-timeout=10s` | `host` | `64` | Reject incompatible --duration vs --total-timeout budgets before connecting. | [profile]({{< relref "/docs/reference/profile" >}}) |
 
 ## Domain C: Progress, Maint, WAL, Replication, Server
 

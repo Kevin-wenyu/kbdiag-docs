@@ -30,46 +30,50 @@ kbdiag lock --tree --limit 100    # 调整等待行展示上限（0 不限制）
 ## 判定与输出解读
 
 - **`WARN`（`exit=1`）**：等锁时长达到 `--lock-wait-warn`（默认 `10` 秒），包括被未提交两阶段提交（`2PC`）长期阻塞的场景。
-- **`UNKNOWN`（`exit=3`）**：非监控账号看不到他人等锁时长时返回 `UNKNOWN`；注意 `lock <pid>` 与 `--table` 仅在采集后筛选输出与 `[NEXT]`，`[GLOBAL FINDINGS]` 仍按全实例判定，且不突破全局 50 等待 PID 的采边上限。`lock --tree` 中未采边节点（`BlockedBy == nil`）会明确标为 `[blocker unprobed]`（若自身还挡住下游等待者则标 `[root holder; blocker unprobed]`），严格区分于快照已采但无阻塞者的 `[no visible blocker at snapshot]`。
+- **`UNKNOWN`（`exit=3`）**：非监控账号看不到他人等锁时长时返回 `UNKNOWN`；注意 `lock <pid>` 与 `--table` 仅在采集后筛选输出与 `NEXT`，`FINDINGS` 仍按全实例判定，且不突破全局 50 等待 PID 的采边上限。`lock --tree` 中未采边节点（`BlockedBy == nil`）会明确标为 `[blocker unprobed]`（若自身还挡住下游等待者则标 `[root holder; blocker unprobed]`），严格区分于快照已采但无阻塞者的 `[no visible blocker at snapshot]`。
 - **V8R6 与 V9 差异**：无 `sys_locks.waitstart` 的版本按 `state_change` 显示上界估算 `<=Ns (est.)`。
 
-## 实测示例（KES V9 主库，通过 `--lock-wait-warn 1 --tree` 触发，80 列）
+## 实测示例（KES V9 主库，`--tree`）
 
 ```text
-locks  WARN  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321, db=test,
-    2026-12-02T14:56:23Z)
+lock  WARN  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
+    db=kbdiag_lab_shop, 2026-12-06T12:20:44Z)
 
-[WARN] lock.waiting  session 91817 has waited 2s for AccessExclusiveLock on
-  public.kb_lock_day3, blocked by 91815
+OVERVIEW
+--------
+  waiting : 6 sessions, 6 lock requests
 
-[WARN] lock.waiting  session 91819 has waited 2s for AccessShareLock on
-  public.kb_lock_day3, blocked by 91817
+BLOCKING TREE
+-------------
+  PID 2PC [root holder]
+    holds : transactionid xid=77390 ExclusiveLock gid=kbdiag_lab_2pc_shop
+  +- PID 62630
+      waits : ShareLock on transactionid xid=77390 (9m 28s)
+      session : user=kbdiag_lab_settle app=settle-2pc
+      sql : UPDATE account_ledger SET balance_cents = balance_cents +...
+  PID 62620 [root holder]
+    holds : public.orders AccessShareLock
+    session : user=kbdiag_lab_bi app=bi-export
+    sql : SELECT count(*) FROM orders WHERE id <= 100
+  +- PID 62626 [DDL queue predecessor]
+      holds : queued ahead for public.orders AccessExclusiveLock
+      session : user=system app=flyway-migrate
+      sql : ALTER TABLE orders ADD COLUMN IF NOT EXISTS kbdiag_lab_co...
+    +- PID 62629,62631,62633,62634 (4 sessions)
+        waits : AccessShareLock on public.orders (9m 28s)
+        session : user=kbdiag_lab_order app=order-api
+        sql : SELECT total_cents FROM orders WHERE id = 1
 
-[OVERVIEW]
-  waiting : 2 sessions, 2 lock requests
+FINDINGS
+--------
+  [WARN] lock.waiting  session 62626 has waited 568s for AccessExclusiveLock on public.orders, blocked by 62620
+  ...
 
-[BLOCKING TREE]
-  +- PID 91815 [root holder]
-     > public.kb_lock_day3 RowShareLock
-     > user=system app=kbdiag_lock_holder
-     > SQL: SELECT * FROM public.kb_lock_day3 WHERE id=1 FOR UPDATE;
-  | +- PID 91817 [DDL queue predecessor]
-        > queued ahead for public.kb_lock_day3 AccessExclusiveLock
-        > user=system app=kbdiag_lock_ddl
-        > SQL: ALTER TABLE public.kb_lock_day3 ADD COLUMN extra int;
-  | | +- PID 91819
-
-[WAITING]
-  +- PID 91817 | waited 2s | by 91815
-     > AccessExclusiveLock | public.kb_lock_day3
-  +- PID 91819 | waited 2s | by 91817
-     > AccessShareLock | public.kb_lock_day3
-     > user=system app=kbdiag_lock_reader
-     > SQL: SELECT * FROM public.kb_lock_day3;
-
-[NEXT]
-  - inspect blocker: kbdiag session 91815
-  - inspect blocker: kbdiag session 91817
+NEXT
+----
+  kbdiag -h '/tmp' -p 54321 -U 'system' -d 'kbdiag_lab_shop' session 62620  # inspect blocker (1 waiter)
+  kbdiag -h '/tmp' -p 54321 -U 'system' -d 'kbdiag_lab_shop' session 62626  # inspect blocker (4 waiters)
+  kbdiag -h '/tmp' -p 54321 -U 'system' -d 'kbdiag_lab_shop' txn  # inspect prepared blocker (2PC)
 ```
 
 ## 关联命令

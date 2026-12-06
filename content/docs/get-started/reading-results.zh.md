@@ -6,19 +6,28 @@ weight: 10
 
 ## 输出结构
 
-每条命令均以包含命令（或 operation ID）、结论、目标身份与采集时间的首行头部开头，按需展示未采探针 `[COVERAGE]`（`skipped`/`error`）、权限遮蔽 `[REDACTED]`、告警区块（通用 `[FINDINGS]`，或 `session`/`lock`/`txn` 使用的行内 `[WARN]`/`[FAIL]`）、各命令专有明细区块以及 `[NEXT]`。
+每条命令均以包含命令（或 operation ID）、结论、目标身份与采集时间的首行头部开头，按需展示未采探针 `COVERAGE`（`skipped`/`error`）、权限遮蔽 `REDACTED`、各命令专有明细区块（`TITLE` + `----` 下划线、冒号对齐的 `key : value` 键值组与无边框 `---` 表格）、告警汇总 `FINDINGS` 以及可执行后续命令 `NEXT`。
 
 ```text
 <command>  <VERDICT>  (<version>, <role>, <user>@<host>, endpoint=<target>, <collected_at>)
-[COVERAGE]
-  <probe_id>: skipped|error (<reason>)
-[REDACTED]
-  <probe_id>.<field>: <reason>
-[FINDINGS]            # session/lock/txn 直接打印 [WARN]/[FAIL]
-  <LEVEL> <finding_id>: <symptom>
-    verify: <next command>
-[...命令明细区块...]
-[NEXT]
+COVERAGE
+--------
+  <probe_id> : skipped|error (<reason>)
+
+REDACTED
+--------
+  <probe_id>.<field> : <reason>
+
+<SECTION>
+---------
+  <冒号对齐键值或无边框表格>
+
+FINDINGS
+--------
+  [<LEVEL>] <finding_id>  <symptom>
+
+NEXT
+----
   <建议执行的后续命令或人工处置动作>
 ```
 
@@ -30,7 +39,7 @@ weight: 10
 
 - **`point`** 为瞬时快照；**`counter`** 为统计重置后累计值；**`delta`** 为差值；**`estimate`** 基于系统目录统计（`relpages`）无锁估算。
 - 当前库作用域（`object`、`vacuum`、`freeze` 表明细与锁表名解析）不能外推实例内其他数据库。
-- `redacted` / `[REDACTED]` 记录权限遮蔽（如缺少 `sys_monitor`、`sys_read_all_settings`）；`skipped`、`error` 表示未采成功；`not_applicable` 表示当前角色或环境不适用，不计为失败。
+- `redacted` / `REDACTED` 记录权限遮蔽（如缺少 `sys_monitor`、`sys_read_all_settings`）；`skipped`、`error` 表示未采成功；`not_applicable` 表示当前角色或环境不适用，不计为失败。
 - `?` 不代表零，`-` 不代表健康；已触发的 `FAIL` 或 `WARN` 绝不掩盖探测缺失。
 
 ## 示例口径说明

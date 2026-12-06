@@ -22,7 +22,7 @@ kbdiag session waits             # 按等待事件分布汇总当前会话
 
 | 参数 | 说明 |
 |---|---|
-| `--app`、`--session-user`、`--session-db` | 仅筛选展示行（顶部 `[OVERVIEW]` 与 JSON 仍覆盖全实例） |
+| `--app`、`--session-user`、`--session-db` | 仅筛选展示行（顶部 `OVERVIEW` 与 JSON 仍覆盖全实例） |
 | `--state`、`--wait-type`、`--min-xact-age` | 按会话状态（`active`/`idle`/`idle-in-txn`/`waiting`）、等待类型或事务时长筛选 |
 | `--sort xact\|query`、`--limit N`、`--wide` | 控制排序字段、显示条数及扩展列输出 |
 
@@ -30,31 +30,38 @@ kbdiag session waits             # 按等待事件分布汇总当前会话
 
 - **`WARN`（`exit=1`）**：`idle in transaction` 时长 `>= 300s`（`--idle-in-txn-warn`），或 `session <pid>` 等锁时长 `>= 10s`（`--lock-wait-warn`）。
 - **`OK`（`exit=0`）**：可见会话均未超阈值。
-- **`UNKNOWN`（`exit=3`）**：非监控账号看不到他人 SQL/等待时输出 `[REDACTED]` 与实际可见数量，绝不假报 `0` 活跃。
+- **`UNKNOWN`（`exit=3`）**：非监控账号看不到他人 SQL/等待时输出 `REDACTED` 与实际可见数量，绝不假报 `0` 活跃。
 - **`session <pid>` / `session waits`**：`idle in transaction` 的最后 SQL 标记为 `[LAST SQL]` 并附阻塞者跳转命令；`session waits` 将后台与空闲 `walsender` 主循环与真实等待分离统计。
 
-## 实测示例（KES V9 主库节选，80 列）
+## 实测示例（KES V9 主库节选）
 
 ```text
-sessions  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
-    2026-12-02T14:29:41Z)
+session  WARN  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
+    2026-12-06T12:20:44Z)
 
-[OVERVIEW]
-  connected   : 3 client sessions (not counting kbdiag), 7 background
-  states      : active=2, idle-in-txn=1
-  wait events : Client=1, Lock=1, Timeout=1 (excl. idle Client/Activity)
-  blocking    : 1 direct blocker -> 1 waiting session
+OVERVIEW
+--------
+  connected   : 23 client sessions (not counting kbdiag), 1 walsender, 7 background
+  states      : active=7, idle-in-txn=3, idle=13
+  wait events : Lock=6, Client=3 (excl. idle Client/Activity)
+  blocking    : 2 direct blockers -> 5 waiting sessions; 1 session waiting on 2PC
                 (sessions verdict judges idle-in-txn only)
 
-[BLOCKING FOCUS]
-  PID 91166  kbdiag_day2_holder idle in txn    (2s) -> blocking 1 (91169)
+BLOCKING FOCUS
+--------------
+  PID 62626  flyway-migrate     active         (9m 28s) -> blocking 4 (62629,62631,62633,62634) [blocked by 62620]
+  PID 62620  bi-export          idle in txn    (9m 28s) -> blocking 1 (62626)
+  2PC: 1 session is directly blocked by prepared transaction(s) (run kbdiag txn)
 
-[ACTIVE & IN-TXN SESSIONS (3)]
-  PID    STATE        XACT  QUERY  WAIT                BLOCK
-  91166  idle in txn  2s    2s     Client:ClientRead   blocking 1
-    > system/test (kbdiag_day2_holder) | UPDATE public.kb_sess_day2 SET val=...
-  91169  active       2s    2s     Lock:transactionid  by 91166
-    > system/test (kbdiag_day2_waiter) | UPDATE public.kb_sess_day2 SET val=...
+ACTIVE & IN-TXN SESSIONS (10)
+-----------------------------
+  PID    APP              STATE        XACT    QUERY   STATE_AGE  WAIT                BLOCK
+  -----  ---------------  -----------  ------  ------  ---------  ------------------  --------------------
+  62620  bi-export        idle in txn  9m 28s  9m 28s  9m 28s     Client:ClientRead   blocking 1
+    kbdiag_lab_bi/kbdiag_lab_shop | SELECT count(*) FROM orders WHERE id <= 100
+  62626  flyway-migrate   active       9m 28s  9m 28s  9m 28s     Lock:relation       blocking 4; by 62620
+    system/kbdiag_lab_shop | ALTER TABLE orders ADD COLUMN IF NOT EXISTS kbdiag_lab_col int
+  ...
 ```
 
 ## 关联命令

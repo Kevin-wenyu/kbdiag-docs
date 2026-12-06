@@ -1,6 +1,6 @@
 ---
 title: "Capabilities"
-description: "Choose among 17 canonical commands by question and scope."
+description: "Choose among 18 canonical commands by question and scope."
 weight: 20
 ---
 
@@ -27,6 +27,7 @@ Start with the question and scope. `check` is a bounded nine-domain patrol, not 
 | Command | Question / drill-down |
 |---|---|
 | [`sql`]({{< relref "/docs/reference/sql" >}}) | `sql top`; `sql show --id=<int64>`; cumulative statistics |
+| [`profile`]({{< relref "/docs/reference/profile" >}}) | Bounded 1s–60s time-window delta (`--duration`) |
 
 ## Storage & objects {#group-3}
 
@@ -57,4 +58,4 @@ Start with the question and scope. `check` is a bounded nine-domain patrol, not 
 
 `session`, `lock`, `txn`, `progress`, `repl`, `slots` and `server` describe the connected instance. Lock object names resolve only for the connected database or shared objects. `object` and `vacuum` describe the current database. `freeze` combines instance database ages with current-database tables. `space` includes local-only filesystem facts (Unix socket only). `cluster` queries the repmgr metadata database (`esrep` by default).
 
-`sql` ranks cumulative `sys_stat_statements` statistics per `(dbid, userid, queryid)`; it is not a slow-query log.
+`sql` ranks cumulative `sys_stat_statements` statistics per `(dbid, userid, queryid)`; it is not a slow-query log. `profile` samples instance-wide database deltas, WAL rate, and wait distribution over a short window.

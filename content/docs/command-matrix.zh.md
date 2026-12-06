@@ -5,7 +5,7 @@ description: "基于 MECE 原则的 kbdiag 全量命令与参数组合基线，�
 weight: 50
 ---
 
-本页由 `e2e/matrix/cases.json` 自动生成，覆盖 **28 个可见命令路径**（100% 参数标志位与 0 重复，通过 `TestMECECommandMatrixCoverage` 机械校验）以及 **17 个隐藏兼容路由**，共 **119 条用例**。
+本页由 `e2e/matrix/cases.json` 自动生成，覆盖 **29 个可见命令路径**（100% 参数标志位与 0 重复，通过 `TestMECECommandMatrixCoverage` 机械校验）以及 **17 个隐藏兼容路由**，共 **124 条用例**。
 
 - 查看核心排查入口：[命令手册]({{< relref "/docs/reference" >}})
 - 查看输出约定与判定等级：[读懂证据]({{< relref "/docs/get-started/reading-results" >}})
@@ -98,6 +98,11 @@ weight: 50
 | `object-index-target-ambiguous` | `kbdiag object index idx_shared` | `主库` / `system` (`kbdiag_lab_shop`) | `3` | 确认跨 schema 重名索引报错 obj.index_ambiguous 并退出 3。 | [object]({{< relref "/docs/reference/object" >}}) |
 | `object-index-target-standby-null` | `kbdiag object index idx_orders_merchant_created` | `备库` / `system` (`kbdiag_lab_shop`) | `0, 1` | 验证备库单索引钻取将 5 项扫描计数标为 NULL (standby)。 | [object]({{< relref "/docs/reference/object" >}}) |
 | `object-index-empty-target` | `kbdiag object index ''` | `本机` | `64` | 空索引名参数在连库前以 64 用法错误拒绝。 | [object]({{< relref "/docs/reference/object" >}}) |
+| `B-profile-primary` | `kbdiag profile --duration=3s` | `主库` / `system` (`kbdiag_lab_shop`) | `0, 1, 3` | 在主库上采样 3 秒数据库计数器增量、WAL 生成速率与等待事件。 | [profile]({{< relref "/docs/reference/profile" >}}) |
+| `B-profile-standby` | `kbdiag profile --duration=3s` | `备库` / `system` (`test`) | `0, 1, 3` | 在备库上采样 3 秒 WAL 回放吞吐与数据库增量活动。 | [profile]({{< relref "/docs/reference/profile" >}}) |
+| `B-profile-ro` | `kbdiag profile --duration=3s` | `主库` / `kbdiag_lab_order` (`kbdiag_lab_shop`) | `0, 1, 3` | 验证非监控角色仍能输出数据库增量，并如实报告被脱敏遮蔽的等待观测。 | [profile]({{< relref "/docs/reference/profile" >}}) |
+| `B-profile-duration-invalid` | `kbdiag profile --duration=0s` | `本机` | `64` | 在输密或建连前拒绝非法的 --duration 取值。 | [profile]({{< relref "/docs/reference/profile" >}}) |
+| `B-profile-duration-exceeds-budget` | `kbdiag profile --duration=10s --total-timeout=10s` | `本机` | `64` | 在建连前拒绝与 --total-timeout 冲突的 --duration 窗口配置。 | [profile]({{< relref "/docs/reference/profile" >}}) |
 
 ## 域 C：进度、维护、WAL、复制与实例
 

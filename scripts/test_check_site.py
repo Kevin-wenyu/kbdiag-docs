@@ -80,10 +80,11 @@ class SourceTests(unittest.TestCase):
                 mutate(root)
             return module.validate_sources(root)
 
-    def test_explicit_locked_tree_is_seventeen(self):
-        self.assertEqual(len(module.COMMANDS), 17)
+    def test_explicit_locked_tree_is_eighteen(self):
+        self.assertEqual(len(module.COMMANDS), 18)
+        self.assertIn('profile', module.COMMANDS)
         self.assertIn('server', module.COMMANDS)
-        self.assertEqual(self.inspect(), ([], 18, 18))
+        self.assertEqual(self.inspect(), ([], 19, 19))
 
     def test_missing_translation_anywhere(self):
         def mutate(root):

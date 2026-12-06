@@ -19,7 +19,7 @@ kbdiag status --json                            # JSON output
 
 | Option | Effect |
 |---|---|
-| `-h <host>` | Target host IP/DNS or Unix socket directory (default `/tmp`); TCP skips local disk checks with `[COVERAGE]` |
+| `-h <host>` | Target host IP/DNS or Unix socket directory (default `/tmp`); TCP skips local disk checks with `COVERAGE` |
 | `-p <port>`, `-d <db>`, `-U <user>` | Target port (default `54321`), database (`test`), and user (`system`) |
 | `--json` | Emit structured JSON (`inst.info`, `inst.downstreams`, `inst.upstream`, `inst.databases`, `inst.disk`) |
 
@@ -27,27 +27,34 @@ kbdiag status --json                            # JSON output
 
 - **`FAIL` (`exit=2`)**: Ordinary-user connections exhausted, data filesystem `>= 95%` used (`statfs` over local Unix socket), or expired license.
 - **`WARN` (`exit=1`)**: Data filesystem `>= 90%`, license `<= 30` days remaining, or standby WAL receiver missing/disconnected/replay paused.
-- **`UNKNOWN` (`exit=3`)**: Required probes failed or masked—non-monitoring users who cannot read other sessions see `[REDACTED]` instead of false `0` activity; remote TCP runs skip local disk cleanly.
-- **Standbys**: `[REPLICATION]` shows upstream host/slot, WAL replay state (`active`/`paused`), and byte lag.
+- **`UNKNOWN` (`exit=3`)**: Required probes failed or masked—non-monitoring users who cannot read other sessions see `REDACTED` instead of false `0` activity; remote TCP runs skip local disk cleanly.
+- **Standbys**: `REPLICATION` shows upstream host/slot, WAL replay state (`active`/`paused`), and byte lag.
 
-## Example (KES V9 Primary, `COLUMNS=80`)
+## Example (KES V9 Primary)
 
 ```text
 status  OK  (KingbaseES V009R002C016, primary, oracle, system@local,
-    endpoint=/tmp/.s.KINGBASE.54321, 2026-12-02T08:27:16Z)
-[INSTANCE]
-  uptime       2d 23h  (since 2026-11-29 09:11:19)
-  data_dir     /data/kingbase/data  (port 54321)
-  connections  2 / 97  (max 100, reserved 3)
-  activity     0 active, 0 waiting, 0 idle-in-txn
-  license      172d remaining
-[REPLICATION]
-  downstreams  1
+    endpoint=/tmp/.s.KINGBASE.54321, 2026-12-06T12:20:44Z)
+
+INSTANCE
+--------
+  uptime      : 4h 35m  (since 2026-12-06 07:45:31)
+  data_dir    : /data/kingbase/data  (port 54321)
+  connections : 24 / 97  (max 100, reserved 3)
+  activity    : 6 active, 6 waiting, 3 idle-in-txn
+  license     : 168d remaining
+
+REPLICATION
+-----------
+  downstreams : 1
   name   address      state      sync   replay_lag
-  node2  10.10.10.22  streaming  async  0 bytes
-[STORAGE]
-  databases    5, total 26 GB  (largest: oneta_demo 26 GB)
-  data_disk    31 GB / 128 GB used (24%), 97 GB free
+  -----  -----------  ---------  -----  ----------
+  node2  10.10.10.22  streaming  async     0 bytes
+
+STORAGE
+-------
+  databases   : 7, total 26 GB  (largest: oneta_demo 26 GB)
+  data_disk   : 31 GB / 128 GB used (24%), 97 GB free
 ```
 
 ## Related Commands

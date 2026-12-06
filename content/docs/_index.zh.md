@@ -11,7 +11,7 @@ cascade:
   type: docs
 ---
 
-先用 `status` 查看现场，再用 `check --html patrol.html` 生成有界巡检报告。实战卡按六组组织，覆盖 17 个规范顶层命令。
+先用 `status` 查看现场，再用 `check --html patrol.html` 生成有界巡检报告。实战卡按六组组织，覆盖 18 个规范顶层命令。
 
 - [关于 kbdiag]({{< relref "/docs/about" >}})
 - [功能总览]({{< relref "/docs/features" >}})
