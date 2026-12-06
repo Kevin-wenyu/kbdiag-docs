@@ -25,9 +25,9 @@ kbdiag object seq --schema app                    # sequences ordered by range
 | Command / Option | Effect |
 |---|---|
 | `object` / `object summary` | Inventory object counts and estimated size by schema and relation kind |
-| `object table [name]` | Rank tables (`--by=size\|rows\|dead\|seq_scan`, `--partitioned`) or inspect one table in 6 clues |
-| `object index [name]` | Rank indexes (`--by=size\|scans`, `--unused`, `--invalid`) or inspect one uniquely resolved index (`obj.index.detail`; `--unused`/`--invalid` cannot be combined with a target name, exit `64`) |
-| `object seq [name]` | Check integer/range exhaustion risk across sequences |
+| `object table [name]` | Rank tables (`--by=size\|rows\|dead\|seq_scan`, `--limit N` default `20` / `0` unlimited, `--partitioned`) or inspect one table in 6 clues |
+| `object index [name]` | Rank indexes (`--by=size\|scans`, `--limit N` default `20` / `0` unlimited, `--unused`, `--invalid`) or inspect one uniquely resolved index (`obj.index.detail`; `--unused`/`--invalid` cannot be combined with a target name, exit `64`) |
+| `object seq [name]` | Check integer/range exhaustion risk across sequences (`--limit N` default `20` / `0` unlimited) |
 | `--schema`, `--all-schemas`, `--exact` | Filter schema scope; opt in to locked/exact `pg_relation_size` / `pg_table_size` within `--exact-budget` (default `20`; standby scan counters remain `NULL`) |
 
 ## Verdict & Reading Output

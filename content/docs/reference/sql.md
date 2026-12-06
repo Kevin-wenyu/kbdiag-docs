@@ -22,7 +22,7 @@ kbdiag sql show -- -8006383000735440858    # negative positional ID after --
 
 | Option | Effect |
 |---|---|
-| `sql` / `sql top` | Rank cumulative statements (`--by=time\|mean\|calls\|io\|temp`, `--limit N`) |
+| `sql` / `sql top` | Rank cumulative statements (`--by=time\|mean\|calls\|io\|temp`, `--limit N` with default `20`; `--limit=0` removes display cap while judgment still covers all rows) |
 | `sql show --id=<int64>` | Show one statement's cumulative metrics plus live sessions sharing `queryid` |
 | `--sql-db`, `--sql-user` | Filter statement rows without changing the connection's `-d` / `-U` |
 | `--json` | Emit structured JSON (`sql.top`, `sql.show`, `sql.show.active`) |
