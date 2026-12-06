@@ -19,3 +19,4 @@ cascade:
 - [读懂结果]({{< relref "/docs/get-started/reading-results" >}})
 - [排查场景]({{< relref "/docs/scenarios" >}})
 - [命令手册]({{< relref "/docs/reference" >}})
+- [命令矩阵]({{< relref "/docs/command-matrix" >}})

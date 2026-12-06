@@ -6,12 +6,12 @@ weight: 90
 aliases: ["/docs/reference/obj/", "/docs/reference/table/", "/docs/reference/top-objects/", "/docs/reference/seq/"]
 ---
 
-Survey the current database with `object` (`summary`), then inspect `object table [name]`, `object index [name]`, or `object seq [name]`. Repeat `--schema` to target specific schemas, or `--all-schemas` to include system schemas. Read-only: never executes `VACUUM` or `DROP INDEX`.
+Survey the current database with `object` (`summary`), then inspect `object table [name]`, `object index [name]`, or `object seq [name]`. By default internal schemas (including `sys_hm` and `kdb_schedule`) are excluded while empty non-excluded schemas appear in summary totals; repeat `--schema` to target specific schemas, or `--all-schemas` to include system schemas. Read-only: never executes `VACUUM` or `DROP INDEX`.
 
 ## Usage
 
 ```bash
-kbdiag object                                     # schema & type est. summary
+kbdiag object                                     # schema & type est. summary + totals
 kbdiag object summary --schema app --exact        # bounded exact sizing
 kbdiag object table --schema app --by=dead        # size | rows | dead | seq_scan
 kbdiag object table app.orders                    # 6-clue single-table inspect
@@ -24,11 +24,11 @@ kbdiag object seq --schema app                    # sequences ordered by range
 
 | Command / Option | Effect |
 |---|---|
-| `object` / `object summary` | Inventory object counts and estimated size by schema and relation kind |
-| `object table [name]` | Rank tables (`--by=size\|rows\|dead\|seq_scan`, `--limit N` default `20` / `0` unlimited, `--partitioned`) or inspect one table in 6 clues |
+| `object` / `object summary` | Inventory object counts and estimated size by schema/kind, plus total and empty schema counts |
+| `object table [name]` | Rank tables (`--by=size\|rows\|dead\|seq_scan`, `--limit N` default `20` / `0` unlimited, `--partitioned`) or inspect one table in 6 clues (list-only flags rejected with exit `64` when `[name]` is given) |
 | `object index [name]` | Rank indexes (`--by=size\|scans`, `--limit N` default `20` / `0` unlimited, `--unused`, `--invalid`) or inspect one uniquely resolved index (`obj.index.detail`; `--unused`/`--invalid` cannot be combined with a target name, exit `64`) |
 | `object seq [name]` | Check integer/range exhaustion risk across sequences (`--limit N` default `20` / `0` unlimited) |
-| `--schema`, `--all-schemas`, `--exact` | Filter schema scope; opt in to locked/exact `pg_relation_size` / `pg_table_size` within `--exact-budget` (default `20`; standby scan counters remain `NULL`) |
+| `--schema`, `--all-schemas`, `--exact` | Filter schema scope; opt in to locked/exact `pg_relation_size` / `pg_table_size` within `--exact-budget` (default `20`; standby scan counters remain `NULL`; `[NEXT]` preserves `-d` and connection context) |
 
 ## Verdict & Reading Output
 

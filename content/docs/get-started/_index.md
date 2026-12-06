@@ -11,7 +11,7 @@ Use a KES V8R6 or V9 instance. Build using the Go version required by the source
 ```bash
 git clone https://github.com/Kevin-wenyu/kbdiag.git
 cd kbdiag
-GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-X main.version=2.0.0" -o kbdiag ./cmd/kbdiag
+GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$(git describe --tags --match 'v2*' --always)" -o kbdiag ./cmd/kbdiag
 scp kbdiag kingbase@db-host:~/kbdiag
 ```
 On the host, use your approved OS account and `chmod +x ~/kbdiag`. Run `~/kbdiag --version` to confirm the binary (builds without `-ldflags "-X main.version=..."` print `dev`).

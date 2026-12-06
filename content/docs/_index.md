@@ -19,3 +19,4 @@ Use `status` for the first look and `check --html patrol.html` for a bounded hea
 - [Read results]({{< relref "/docs/get-started/reading-results" >}})
 - [Troubleshooting scenarios]({{< relref "/docs/scenarios" >}})
 - [Command reference]({{< relref "/docs/reference" >}})
+- [Command matrix]({{< relref "/docs/command-matrix" >}})

@@ -157,6 +157,13 @@ class SourceTests(unittest.TestCase):
         self.assertTrue(any('<pid>' in e for e in errors))
         self.assertTrue(any('<table>' in e for e in errors))
 
+    def test_manifest_drift_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            mpath = Path(directory) / 'cli-manifest.json'
+            mpath.write_text(json.dumps([{'path': 'kbdiag status', 'hidden': False}]))
+            errors = module.validate_manifest(mpath)
+            self.assertTrue(any('Manifest command drift' in e for e in errors))
+
 
 class BuildTests(unittest.TestCase):
     def test_default_validation_requires_successful_clean_hugo_build(self):

@@ -1,11 +1,11 @@
 ---
 title: "Command Combination Matrix"
 linkTitle: "Command Matrix"
-description: "MECE-enumerated CLI command and flag matrix for kbdiag v2.1.0, synced with regression tests."
+description: "MECE-enumerated CLI command and flag matrix for kbdiag, synced with regression tests."
 weight: 50
 ---
 
-Generated directly from `e2e/matrix/cases.json`, covering **28 visible command paths** (100% flag coverage, zero duplicates, enforced by `TestMECECommandMatrixCoverage`) plus **17 hidden compatibility aliases** (**118 cases total**).
+Generated directly from `e2e/matrix/cases.json`, covering **28 visible command paths** (100% flag coverage, zero duplicates, enforced by `TestMECECommandMatrixCoverage`) plus **17 hidden compatibility aliases** (**119 cases total**).
 
 - Command cards: [Command reference]({{< relref "/docs/reference" >}})
 - Output conventions & verdicts: [Read results]({{< relref "/docs/get-started/reading-results" >}})
@@ -92,7 +92,8 @@ Generated directly from `e2e/matrix/cases.json`, covering **28 visible command p
 | `freeze-scope-conflict` | `kbdiag freeze --schema=kbdiag_lab_s1 --all-schemas` | `host` | `64` | Confirm freeze scope selectors reject conflicting input before database access. | [freeze]({{< relref "/docs/reference/freeze" >}}) |
 | `sql-top-by-temp` | `kbdiag sql top --by=temp --sql-db=kbdiag_lab_shop --limit=5` | `primary` / `system` (`kbdiag_lab_shop`) | `0, 3` | Verify temp spill ranking and scope annotation on kbdiag_lab_shop. | [sql]({{< relref "/docs/reference/sql" >}}) |
 | `sql-top-by-mean` | `kbdiag sql top --by=mean --limit=5` | `primary` / `system` (`kbdiag_lab_shop`) | `0, 3` | Verify mean execution time sorting option for sql top. | [sql]({{< relref "/docs/reference/sql" >}}) |
-| `object-table-target-exact` | `kbdiag object table kbdiag_lab_s1.item_ref --exact` | `primary` / `system` (`kbdiag_lab_shop`) | `0, 1, 3` | Drill down into a single schema-qualified table with bounded --exact size. | [object]({{< relref "/docs/reference/object" >}}) |
+| `object-table-target-exact` | `kbdiag object table kbdiag_lab_s1.item_ref --exact` | `host` / `system` (`test`) | `64` | Reject list-only flags such as --exact on single-table lookup before connecting. | [object]({{< relref "/docs/reference/object" >}}) |
+| `object-table-target` | `kbdiag object table kbdiag_lab_s1.item_ref` | `primary` / `system` (`kbdiag_lab_shop`) | `0, 1, 3` | Drill down into a single schema-qualified table in 6 clues. | [object]({{< relref "/docs/reference/object" >}}) |
 | `object-index-target-invalid` | `kbdiag object index idx_bad_unique` | `primary` / `system` (`kbdiag_lab_shop`) | `1` | Detect failed CONCURRENTLY unique index and report WARN (1). | [object]({{< relref "/docs/reference/object" >}}) |
 | `object-index-target-ambiguous` | `kbdiag object index idx_shared` | `primary` / `system` (`kbdiag_lab_shop`) | `3` | Confirm unqualified multi-schema index returns obj.index_ambiguous and exit 3. | [object]({{< relref "/docs/reference/object" >}}) |
 | `object-index-target-standby-null` | `kbdiag object index idx_orders_merchant_created` | `standby` / `system` (`kbdiag_lab_shop`) | `0, 1` | Verify standby index detail reports NULL (standby) for all 5 scan counters. | [object]({{< relref "/docs/reference/object" >}}) |

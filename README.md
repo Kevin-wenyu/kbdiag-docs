@@ -10,7 +10,7 @@ Requires Hugo Extended 0.165.0 and Go >= 1.27.0.
 
 Preview: `hugo server`
 
-The English and Chinese documentation covers all **17** top-level `kbdiag` commands (grouped across 6 sections), with 27 source pages per language including 17 five-section reference cards. Legacy command URLs redirect via Hugo `aliases` without duplicating sidebar entries.
+The English and Chinese documentation covers all **17** top-level `kbdiag` commands (grouped across 7 help sections), with 28 source pages per language including 17 five-section reference cards and the synced MECE command matrix. Legacy command URLs redirect via Hugo `aliases` without duplicating sidebar entries.
 
 Validate before merging or publishing:
 
@@ -21,8 +21,10 @@ python3 scripts/check-site.py --skip-build
 ```
 
 `scripts/check-site.py` validates:
-- Bilingual EN/ZH translation parity (`27` source pages per language)
+- Pinned `cli-manifest.json` parity against all 17 canonical commands
+- Bilingual EN/ZH translation parity (`28` source pages per language)
 - Exact 17 canonical reference cards with matching short `linkTitle` metadata and legacy `aliases`
+- Required `docs/command-matrix/` route and MECE coverage
 - Escaped command placeholders (no bare `<pid>`, `<table>`, `<int64>`, etc. outside code/backticks or in rendered HTML)
 - Valid Hugo `relref` links, rendered HTML links/anchors, legacy redirect pages, and search-index targets
 
