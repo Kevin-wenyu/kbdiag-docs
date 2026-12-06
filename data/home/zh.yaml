@@ -26,7 +26,7 @@
         ]
       }
     ],
-    "lead": "面向 KES V8R6 + V9 的只读诊断工具。单个静态二进制，17 个规范命令；给结论、给证据、给下一步。",
+    "lead": "面向 KES V8R6 + V9 的只读诊断工具。单个静态二进制，18 个规范命令；给结论、给证据、给下一步。",
     "actions": [
       {
         "label": "开始第一次检查",
@@ -55,12 +55,12 @@
   },
   "cards": {
     "eyebrow": "按问题找到入口",
-    "title": "17 个命令，六组入口",
+    "title": "18 个命令，7 组入口",
     "columns": 3,
     "items": [
       {
         "title": "总入口",
-        "desc": "status, check",
+        "desc": "status",
         "url": "docs/reference/#group-0",
         "icon": "fa-solid fa-terminal"
       },
@@ -72,7 +72,7 @@
       },
       {
         "title": "工作负载",
-        "desc": "sql",
+        "desc": "sql, profile",
         "url": "docs/reference/#group-2",
         "icon": "fa-solid fa-terminal"
       },
@@ -92,6 +92,12 @@
         "title": "复制与实例",
         "desc": "repl, slots, cluster, server",
         "url": "docs/reference/#group-5",
+        "icon": "fa-solid fa-terminal"
+      },
+      {
+        "title": "综合巡检",
+        "desc": "check",
+        "url": "docs/reference/#group-6",
         "icon": "fa-solid fa-terminal"
       }
     ]

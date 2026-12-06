@@ -11,7 +11,7 @@ cascade:
   type: docs
 ---
 
-Use `status` for the first look and `check --html patrol.html` for a bounded health report. The reference follows 18 canonical top-level commands in six groups.
+Use `status` for the first look and `check --html patrol.html` for a bounded health report. The reference follows 18 canonical top-level commands in seven groups.
 
 - [About kbdiag]({{< relref "/docs/about" >}})
 - [Capabilities]({{< relref "/docs/features" >}})
@@ -19,4 +19,5 @@ Use `status` for the first look and `check --html patrol.html` for a bounded hea
 - [Read results]({{< relref "/docs/get-started/reading-results" >}})
 - [Troubleshooting scenarios]({{< relref "/docs/scenarios" >}})
 - [Command reference]({{< relref "/docs/reference" >}})
+- [CLI reference (all flags)]({{< relref "/docs/cli-reference" >}})
 - [Command matrix]({{< relref "/docs/command-matrix" >}})

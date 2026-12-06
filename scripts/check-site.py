@@ -9,8 +9,17 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlsplit
 
-# Explicit canonical command list is 18 (2+4+2+4+2+4).
-COMMANDS = frozenset('status check session lock txn progress sql profile space object vacuum freeze wal checkpoint repl slots cluster server'.split())
+# Default fallback list; authoritative list is loaded from cli-manifest.json.
+DEFAULT_COMMANDS = frozenset('status check session lock txn progress sql profile space object vacuum freeze wal checkpoint repl slots cluster server'.split())
+GROUP_ZH = {
+    'entry': '总入口',
+    'runtime': '运行与并发',
+    'workload': '工作负载',
+    'storage': '存储与对象',
+    'durability': '持久化与刷盘',
+    'server': '复制与实例',
+    'patrol': '综合巡检',
+}
 LEGACY = {
     'session': ('sessions', 'waits'), 'lock': ('locks',), 'sql': ('top',),
     'object': ('obj', 'table', 'top-objects', 'seq'), 'vacuum': ('maint',),
@@ -21,10 +30,41 @@ CORE = {route: () for route in (
     '', 'docs/', 'docs/about/', 'docs/features/', 'docs/get-started/',
     'docs/get-started/reading-results/', 'docs/scenarios/',
     'docs/scenarios/slow-sql/', 'docs/scenarios/lock-waits/', 'docs/reference/',
-    'docs/command-matrix/',
-    *(f'docs/reference/{command}/' for command in sorted(COMMANDS)),
+    'docs/cli-reference/', 'docs/command-matrix/',
+    *(f'docs/reference/{command}/' for command in sorted(DEFAULT_COMMANDS)),
 )}
 MANIFEST_PATH = Path(__file__).resolve().parent.parent / 'cli-manifest.json'
+
+
+def load_manifest_spec(manifest_path=MANIFEST_PATH):
+    """Load canonical visible commands, groups, subcommands, and flags from cli-manifest.json."""
+    if not manifest_path.is_file():
+        return set(DEFAULT_COMMANDS), [], {}
+    try:
+        entries = json.loads(manifest_path.read_text())
+    except (OSError, ValueError):
+        return set(DEFAULT_COMMANDS), [], {}
+    root = next((e for e in entries if e.get('path') == 'kbdiag'), {})
+    visible_top = set()
+    top_entries = []
+    visible_subs = []
+    for entry in entries:
+        if entry.get('hidden'):
+            continue
+        parts = entry.get('path', '').split()
+        if len(parts) == 2 and parts[0] == 'kbdiag':
+            visible_top.add(parts[1])
+            top_entries.append(entry)
+        elif len(parts) >= 3 and parts[0] == 'kbdiag':
+            visible_subs.append(entry)
+    groups = []
+    for g in root.get('groups') or []:
+        cmds = [e['path'].split()[1] for e in top_entries if e.get('group') == g['id']]
+        groups.append({'id': g['id'], 'title': g['title'], 'commands': cmds})
+    return visible_top, groups, {'root': root, 'top': top_entries, 'subs': visible_subs}
+
+
+COMMANDS = frozenset(load_manifest_spec()[0])
 
 
 PLACEHOLDER_NAMES = (
@@ -59,6 +99,11 @@ def validate_manifest(manifest_path):
         entries = json.loads(manifest_path.read_text())
     except (OSError, ValueError) as exc:
         return [f'Invalid CLI manifest {manifest_path.name}: {exc}']
+    root = next((e for e in entries if e.get('path') == 'kbdiag'), None)
+    if root is None or not root.get('groups') or not root.get('local_flags'):
+        errors.append(f'Manifest missing root groups/global-flags metadata: {manifest_path.name}')
+    group_ids = {g.get('id') for g in (root or {}).get('groups') or []}
+    grouped_cmds = {gid: 0 for gid in group_ids}
     visible_top = set()
     for entry in entries:
         if entry.get('hidden'):
@@ -66,10 +111,178 @@ def validate_manifest(manifest_path):
         parts = entry.get('path', '').split()
         if len(parts) == 2 and parts[0] == 'kbdiag':
             visible_top.add(parts[1])
+            gid = entry.get('group')
+            if gid not in group_ids:
+                errors.append(f'Manifest command {parts[1]} has unknown group {gid!r}')
+            else:
+                grouped_cmds[gid] += 1
+    for gid, count in grouped_cmds.items():
+        if count == 0:
+            errors.append(f'Manifest group {gid!r} has zero visible commands')
     if visible_top != COMMANDS:
         errors.append(
             f'Manifest command drift: missing={sorted(COMMANDS - visible_top)}, extra={sorted(visible_top - COMMANDS)}'
         )
+    return errors
+
+
+def _split_group_sections(text):
+    """Return ordered list of (heading_title, group_index, body) for ## ... {#group-N} sections."""
+    matches = list(re.finditer(r'(?m)^## (.+?) \{#group-(\d+)\}\s*$', text))
+    sections = []
+    for i, m in enumerate(matches):
+        start = m.end()
+        end = matches[i + 1].start() if i + 1 < len(matches) else len(text)
+        sections.append((m.group(1), int(m.group(2)), text[start:end]))
+    return sections
+
+
+def validate_reconciliation(repo_root, manifest_path=MANIFEST_PATH):
+    """Verify home cards, group overview pages, CLI reference, prose pages, and README match cli-manifest.json."""
+    errors = []
+    visible_top, groups, details = load_manifest_spec(manifest_path)
+    if not groups:
+        return [f'Cannot reconcile without groups in {manifest_path.name}']
+
+    expected_count = len(visible_top)
+    expected_groups = len(groups)
+
+    # 1. Home YAML cards & hero lead
+    for lang, rel in (('en', 'data/home/en.yaml'), ('zh', 'data/home/zh.yaml')):
+        path = repo_root / rel
+        if not path.is_file():
+            errors.append(f'Missing home data file: {rel}')
+            continue
+        try:
+            data = json.loads(path.read_text())
+        except (OSError, ValueError) as exc:
+            errors.append(f'Invalid home data {rel}: {exc}')
+            continue
+        lead = data.get('hero', {}).get('lead', '')
+        lead_token = f'{expected_count} canonical commands' if lang == 'en' else f'{expected_count} 个规范命令'
+        if lead_token not in lead:
+            errors.append(f'{rel}: hero.lead missing {lead_token!r}')
+        cards = data.get('cards', {})
+        title = cards.get('title', '')
+        if str(expected_count) not in title or str(expected_groups) not in title:
+            errors.append(f'{rel}: cards.title {title!r} must reflect {expected_count} commands and {expected_groups} groups')
+        items = cards.get('items') or []
+        if len(items) != expected_groups:
+            errors.append(f'{rel}: cards.items count {len(items)} != {expected_groups}')
+            continue
+        for idx, (item, grp) in enumerate(zip(items, groups)):
+            want_title = grp['title'] if lang == 'en' else GROUP_ZH.get(grp['id'], '')
+            want_url = f'docs/reference/#group-{idx}'
+            got_cmds = [c.strip() for c in item.get('desc', '').split(',') if c.strip()]
+            if item.get('title') != want_title:
+                errors.append(f'{rel}: card[{idx}] title {item.get("title")!r} != {want_title!r}')
+            if item.get('url') != want_url:
+                errors.append(f'{rel}: card[{idx}] url {item.get("url")!r} != {want_url!r}')
+            if got_cmds != grp['commands']:
+                errors.append(f'{rel}: card[{idx}] commands {got_cmds} != {grp["commands"]}')
+
+    # 2. Scoped per-section check for group overview pages (reference/_index & features/_index)
+    for rel, lang in (
+        ('content/docs/reference/_index.md', 'en'),
+        ('content/docs/reference/_index.zh.md', 'zh'),
+        ('content/docs/features/_index.md', 'en'),
+        ('content/docs/features/_index.zh.md', 'zh'),
+    ):
+        path = repo_root / rel
+        if not path.is_file():
+            errors.append(f'Missing overview page: {rel}')
+            continue
+        text = path.read_text()
+        sections = _split_group_sections(text)
+        if len(sections) != expected_groups:
+            errors.append(f'{rel}: expected {expected_groups} group sections, got {len(sections)}')
+            continue
+        for idx, ((sec_title, sec_idx, sec_body), grp) in enumerate(zip(sections, groups)):
+            want_title = grp['title'] if lang == 'en' else GROUP_ZH.get(grp['id'], '')
+            if sec_idx != idx or sec_title != want_title:
+                errors.append(f'{rel}: section {idx} is {sec_title!r} (#group-{sec_idx}), want {want_title!r} (#group-{idx})')
+            got_cmds = re.findall(r'relref\s+"/docs/reference/([a-z-]+)"', sec_body)
+            if got_cmds != grp['commands']:
+                errors.append(f'{rel}: group-{idx} commands {got_cmds} != {grp["commands"]}')
+
+    # 3. Auto-generated CLI reference pages (scoped sections, global flags, subcommands, and local flag defaults)
+    root_entry = details.get('root') or {}
+    subs_by_cmd = {}
+    for sub in details.get('subs', []):
+        subs_by_cmd.setdefault(sub['path'].split()[1], []).append(sub)
+    top_by_cmd = {e['path'].split()[1]: e for e in details.get('top', [])}
+
+    for rel, lang in (
+        ('content/docs/cli-reference.md', 'en'),
+        ('content/docs/cli-reference.zh.md', 'zh'),
+    ):
+        path = repo_root / rel
+        if not path.is_file():
+            errors.append(f'Missing CLI reference page: {rel}')
+            continue
+        text = path.read_text()
+        for gf in root_entry.get('local_flags') or []:
+            short_cell = f'`-{gf["shorthand"]}`' if gf.get('shorthand') else '—'
+            default_cell = f'`{gf["default"]}`' if gf.get('default') else '—'
+            row_prefix = f'| `--{gf["name"]}` | {short_cell} | {default_cell} |'
+            if row_prefix not in text:
+                errors.append(f'{rel}: missing or drifted global flag row {row_prefix}')
+
+        sections = _split_group_sections(text)
+        if len(sections) != expected_groups:
+            errors.append(f'{rel}: expected {expected_groups} group sections, got {len(sections)}')
+            continue
+        for idx, ((sec_title, sec_idx, sec_body), grp) in enumerate(zip(sections, groups)):
+            want_title = grp['title'] if lang == 'en' else GROUP_ZH.get(grp['id'], '')
+            if sec_idx != idx or sec_title != want_title:
+                errors.append(f'{rel}: section {idx} is {sec_title!r} (#group-{sec_idx}), want {want_title!r} (#group-{idx})')
+            got_cmds = re.findall(r'(?m)^### `([a-z-]+)`', sec_body)
+            if got_cmds != grp['commands']:
+                errors.append(f'{rel}: group-{idx} command headings {got_cmds} != {grp["commands"]}')
+            for cmd in grp['commands']:
+                entry = top_by_cmd[cmd]
+                for lf in entry.get('local_flags') or []:
+                    default_cell = f'`{lf["default"]}`' if lf.get('default') else '—'
+                    row_prefix = f'| `{entry["path"]}` | `--{lf["name"]}` | {default_cell} |'
+                    if row_prefix not in sec_body:
+                        errors.append(f'{rel}: group-{idx} missing or drifted flag row {row_prefix}')
+                for sub in subs_by_cmd.get(cmd, []):
+                    if not re.search(rf'`{re.escape(sub["path"])}(?:\s|`|\))', sec_body):
+                        errors.append(f'{rel}: group-{idx} missing subcommand {sub["path"]}')
+                    for lf in sub.get('local_flags') or []:
+                        default_cell = f'`{lf["default"]}`' if lf.get('default') else '—'
+                        row_prefix = f'| `{sub["path"]}` | `--{lf["name"]}` | {default_cell} |'
+                        if row_prefix not in sec_body:
+                            errors.append(f'{rel}: group-{idx} missing or drifted subcommand flag row {row_prefix}')
+
+    # 4. Docs root / get-started prose claims & README parity
+    docs_en = repo_root / 'content/docs/_index.md'
+    if docs_en.is_file():
+        t = docs_en.read_text()
+        if f'{expected_count} canonical top-level commands in seven groups' not in t:
+            errors.append(f'content/docs/_index.md: missing "{expected_count} canonical top-level commands in seven groups"')
+    docs_zh = repo_root / 'content/docs/_index.zh.md'
+    if docs_zh.is_file():
+        t = docs_zh.read_text()
+        if '七组' not in t or f'{expected_count} 个规范顶层命令' not in t:
+            errors.append(f'content/docs/_index.zh.md: missing "七组" / "{expected_count} 个规范顶层命令"')
+    gs_en = repo_root / 'content/docs/get-started/_index.md'
+    if gs_en.is_file() and f'All {expected_count} command cards' not in gs_en.read_text():
+        errors.append(f'content/docs/get-started/_index.md: missing "All {expected_count} command cards"')
+    gs_zh = repo_root / 'content/docs/get-started/_index.zh.md'
+    if gs_zh.is_file() and f'全部 {expected_count} 张实战卡' not in gs_zh.read_text():
+        errors.append(f'content/docs/get-started/_index.zh.md: missing "全部 {expected_count} 张实战卡"')
+
+    readme = repo_root / 'README.md'
+    if readme.is_file():
+        rtext = readme.read_text()
+        if re.search(r'(?:\*\*17\*\*|\b17\s+(?:canonical|top-level|five-section))', rtext):
+            errors.append('README.md: contains stale 17-command reference')
+        if f'**{expected_count}**' not in rtext:
+            errors.append(f'README.md: missing **{expected_count}** canonical command count')
+        if f'{expected_groups} help sections' not in rtext:
+            errors.append(f'README.md: missing {expected_groups} help sections')
+
     return errors
 
 
@@ -246,6 +459,7 @@ def main():
     parser.add_argument('--skip-build', action='store_true', help='Validate an already clean-built site (e.g. CI)')
     args = parser.parse_args()
     errors, en_count, zh_count = validate_sources(args.content)
+    errors.extend(validate_reconciliation(args.content.resolve().parent, MANIFEST_PATH))
     if not args.skip_build:
         try:
             build = subprocess.run(['hugo', '--minify', '--cleanDestinationDir', '--panicOnWarning',

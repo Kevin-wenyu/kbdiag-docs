@@ -168,7 +168,8 @@ class SourceTests(unittest.TestCase):
 
 class BuildTests(unittest.TestCase):
     def test_default_validation_requires_successful_clean_hugo_build(self):
-        with patch.object(module, 'validate_sources', return_value=([], 27, 27)), \
+        with patch.object(module, 'validate_sources', return_value=([], 30, 30)), \
+             patch.object(module, 'validate_reconciliation', return_value=[]), \
              patch.object(module.subprocess, 'run') as run, \
              patch.object(module, 'validate', return_value=([], 101, 5403)), \
              patch('sys.argv', ['check-site.py']), contextlib.redirect_stdout(io.StringIO()):
@@ -180,13 +181,118 @@ class BuildTests(unittest.TestCase):
             self.assertIn('--panicOnWarning', command)
 
     def test_build_failure_rejects_stale_public_output(self):
-        with patch.object(module, 'validate_sources', return_value=([], 27, 27)), \
+        with patch.object(module, 'validate_sources', return_value=([], 30, 30)), \
+             patch.object(module, 'validate_reconciliation', return_value=[]), \
              patch.object(module.subprocess, 'run') as run, \
              patch.object(module, 'validate') as validate, \
              patch('sys.argv', ['check-site.py']), contextlib.redirect_stdout(io.StringIO()):
             run.return_value.returncode = 1
             self.assertTrue(module.main())
             validate.assert_not_called()
+
+
+class ReconciliationTests(unittest.TestCase):
+    REPO_ROOT = Path(__file__).resolve().parent.parent
+
+    def copy_reconciled_files(self, dst):
+        rels = [
+            'README.md',
+            'cli-manifest.json',
+            'data/home/en.yaml',
+            'data/home/zh.yaml',
+            'content/docs/_index.md',
+            'content/docs/_index.zh.md',
+            'content/docs/get-started/_index.md',
+            'content/docs/get-started/_index.zh.md',
+            'content/docs/cli-reference.md',
+            'content/docs/cli-reference.zh.md',
+            'content/docs/reference/_index.md',
+            'content/docs/reference/_index.zh.md',
+            'content/docs/features/_index.md',
+            'content/docs/features/_index.zh.md',
+        ]
+        for rel in rels:
+            src = self.REPO_ROOT / rel
+            target = dst / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(src.read_text())
+
+    def test_repo_reconciles_cleanly(self):
+        self.assertEqual(module.validate_reconciliation(self.REPO_ROOT, self.REPO_ROOT / 'cli-manifest.json'), [])
+
+    def test_home_17_commands_drift_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.copy_reconciled_files(root)
+            home = root / 'data/home/en.yaml'
+            data = json.loads(home.read_text())
+            data['hero']['lead'] = '17 canonical commands'
+            data['cards']['items'] = data['cards']['items'][:6]
+            home.write_text(json.dumps(data))
+            errors = module.validate_reconciliation(root, root / 'cli-manifest.json')
+            self.assertTrue(any('hero.lead' in e for e in errors))
+            self.assertTrue(any('cards.items count' in e for e in errors))
+
+    def test_reference_six_groups_drift_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.copy_reconciled_files(root)
+            ref = root / 'content/docs/reference/_index.md'
+            ref.write_text(ref.read_text().replace('## Health Check {#group-6}', '## Other'))
+            errors = module.validate_reconciliation(root, root / 'cli-manifest.json')
+            self.assertTrue(any('group sections' in e for e in errors))
+
+    def test_command_placed_in_wrong_group_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.copy_reconciled_files(root)
+            ref = root / 'content/docs/reference/_index.md'
+            lines = ref.read_text().splitlines()
+            check_line = next(ln for ln in lines if ln.startswith('| [`check`]({{< relref "/docs/reference/check" >}})'))
+            lines = [ln for ln in lines if ln != check_line]
+            idx = next(i for i, ln in enumerate(lines) if ln.startswith('| [`status`]({{< relref "/docs/reference/status" >}})'))
+            lines.insert(idx + 1, check_line)
+            ref.write_text('\n'.join(lines) + '\n')
+            errors = module.validate_reconciliation(root, root / 'cli-manifest.json')
+            self.assertTrue(any('group-0 commands' in e for e in errors))
+            self.assertTrue(any('group-6 commands' in e for e in errors))
+
+    def test_cli_reference_missing_scoped_flag_row_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.copy_reconciled_files(root)
+            cli_ref = root / 'content/docs/cli-reference.md'
+            lines = [ln for ln in cli_ref.read_text().splitlines() if not ln.startswith('| `kbdiag object` | `--all-schemas` |')]
+            cli_ref.write_text('\n'.join(lines) + '\n')
+            errors = module.validate_reconciliation(root, root / 'cli-manifest.json')
+            self.assertTrue(any('`kbdiag object` | `--all-schemas`' in e for e in errors))
+
+    def test_cli_reference_mutated_flag_default_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.copy_reconciled_files(root)
+            cli_ref = root / 'content/docs/cli-reference.md'
+            cli_ref.write_text(cli_ref.read_text().replace('| `kbdiag check` | `--html` | — |', '| `kbdiag check` | `--html` | `leaked.html` |'))
+            errors = module.validate_reconciliation(root, root / 'cli-manifest.json')
+            self.assertTrue(any('`kbdiag check` | `--html` | —' in e for e in errors))
+
+    def test_docs_index_regression_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.copy_reconciled_files(root)
+            docs_idx = root / 'content/docs/_index.md'
+            docs_idx.write_text(docs_idx.read_text().replace('18 canonical top-level commands in seven groups', '17 canonical top-level commands in six groups'))
+            errors = module.validate_reconciliation(root, root / 'cli-manifest.json')
+            self.assertTrue(any('content/docs/_index.md' in e for e in errors))
+
+    def test_readme_stale_17_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.copy_reconciled_files(root)
+            readme = root / 'README.md'
+            readme.write_text(readme.read_text().replace('**18**', '**17**'))
+            errors = module.validate_reconciliation(root, root / 'cli-manifest.json')
+            self.assertTrue(any('stale 17-command' in e for e in errors))
 
 if __name__=='__main__':
     unittest.main()

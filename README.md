@@ -10,7 +10,7 @@ Requires Hugo Extended 0.165.0 and Go >= 1.27.0.
 
 Preview: `hugo server`
 
-The English and Chinese documentation covers all **17** top-level `kbdiag` commands (grouped across 7 help sections), with 28 source pages per language including 17 five-section reference cards and the synced MECE command matrix. Legacy command URLs redirect via Hugo `aliases` without duplicating sidebar entries.
+The English and Chinese documentation covers all **18** top-level `kbdiag` commands (grouped across 7 help sections matching `kbdiag --help`), with 30 source pages per language including 18 five-section reference cards, the auto-generated CLI flag reference, and the synced MECE command matrix. Legacy command URLs redirect via Hugo `aliases` without duplicating sidebar entries.
 
 Validate before merging or publishing:
 
@@ -21,10 +21,11 @@ python3 scripts/check-site.py --skip-build
 ```
 
 `scripts/check-site.py` validates:
-- Pinned `cli-manifest.json` parity against all 17 canonical commands
-- Bilingual EN/ZH translation parity (`28` source pages per language)
-- Exact 17 canonical reference cards with matching short `linkTitle` metadata and legacy `aliases`
-- Required `docs/command-matrix/` route and MECE coverage
+- Pinned `cli-manifest.json` parity against all 18 canonical commands and 7 help groups
+- Bilingual EN/ZH translation parity (`30` source pages per language)
+- Exact 18 canonical reference cards with matching short `linkTitle` metadata and legacy `aliases`
+- Reconciliation across `data/home/{en,zh}.yaml`, `content/docs/reference/_index.{md,zh.md}`, `content/docs/features/_index.{md,zh.md}`, `content/docs/cli-reference.{md,zh.md}`, and `README.md`
+- Required `docs/command-matrix/` and `docs/cli-reference/` routes and MECE coverage
 - Escaped command placeholders (no bare `<pid>`, `<table>`, `<int64>`, etc. outside code/backticks or in rendered HTML)
 - Valid Hugo `relref` links, rendered HTML links/anchors, legacy redirect pages, and search-index targets
 
