@@ -5,26 +5,29 @@ description: "列出复制槽、消费进程 PID、保留 WAL 字节数及拉住
 weight: 150
 ---
 
-读取 `sys_replication_slots` 并对比主库当前 LSN（或备库回放 LSN）计算保留 WAL 字节；只读检查，绝不删除或修改复制槽。
+读取 `sys_replication_slots` 并对比主库当前 LSN（或备库回放 LSN）计算保留 WAL 字节，或通过 `kbdiag slots <name>` 钻取单个复制槽画像；只读检查，绝不删除或修改复制槽。
 
 ## 用法
 
 ```bash
 kbdiag slots
-kbdiag slots --json
+kbdiag slots repmgr_slot_2          # 单复制槽 L2 明细画像（plugin、xmin、wal_status）
+kbdiag slots repmgr_slot_2 --json
 ```
 
 ## 常用参数
 
 | 参数 | 说明 |
 |---|---|
-| `--json` | 输出结构化 JSON（`slot.list`，含 `xmin`、`catalog_xmin`、`restart_lsn`、`retained_wal_bytes`） |
+| `[name]` | 按精确槽名查看单槽明细（`slot.detail`，含 `plugin`、`database`、`temporary`、`confirmed_flush_lsn` 及服务端支持时的 `wal_status`） |
+| `--json` | 输出结构化 JSON（`slot.list` 与 `slot.detail`） |
 
 ## 判定与输出解读
 
-- **`WARN`（`exit=1`）**：`slot.inactive`，存在 `active = false` 的复制槽；输出标出保留 WAL 以及卡住 vacuum 视界的 `xmin` / 逻辑槽 `catalog_xmin`，默认将阻塞视界的失效槽优先排在最前。
-- **`OK`（`exit=0`）**：无失效复制槽或当前实例未配置复制槽。
-- **`UNKNOWN`（`exit=3`）**：探针失败或超时；探针成功时若 `restart_lsn` 非空但差值为空，输出中会提示保留量未知（此时失活槽仍判 `WARN`，活跃槽仍判 `OK`）。
+- **`WARN`（`exit=1`）**：存在 `active = false` 的复制槽（`slot.inactive`）或 `wal_status = unreserved`（`slot.wal_lost`）；输出并给出对应的 `kbdiag txn --xid <id>` 跳转建议。
+- **`FAIL`（`exit=2`）**：`slot.wal_lost`，`wal_status = lost`（所需 WAL 段已被回收丢失）。
+- **`OK`（`exit=0`）**：活跃且健康的复制槽（全量列表下无复制槽也为 `OK`）。在缺少 `wal_status` 列的 KES 版本（如 V8R6）中按版本能力说明处理，不误报 `UNKNOWN` 或 `Redacted`。
+- **`UNKNOWN`（`exit=3`）**：探针失败、超时，或指定槽名不存在（`slot.not_found`，保留 `slot.detail.status="ok"` 与 `rows=[]`）。
 
 ## 实测示例（KES V9 主库，80 列）
 

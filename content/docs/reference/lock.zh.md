@@ -30,7 +30,7 @@ kbdiag lock --tree --limit 100    # 调整等待行展示上限（0 不限制）
 ## 判定与输出解读
 
 - **`WARN`（`exit=1`）**：等锁时长达到 `--lock-wait-warn`（默认 `10` 秒），包括被未提交两阶段提交（`2PC`）长期阻塞的场景。
-- **`UNKNOWN`（`exit=3`）**：非监控账号看不到他人等锁时长时返回 `UNKNOWN`；注意 `lock <pid>` 与 `--table` 仅在采集后筛选输出与 `[NEXT]`，`[GLOBAL FINDINGS]` 仍按全实例判定，且不突破全局 50 等待 PID 的采边上限。
+- **`UNKNOWN`（`exit=3`）**：非监控账号看不到他人等锁时长时返回 `UNKNOWN`；注意 `lock <pid>` 与 `--table` 仅在采集后筛选输出与 `[NEXT]`，`[GLOBAL FINDINGS]` 仍按全实例判定，且不突破全局 50 等待 PID 的采边上限。`lock --tree` 中未采边节点（`BlockedBy == nil`）会明确标为 `[blocker unprobed]`（若自身还挡住下游等待者则标 `[root holder; blocker unprobed]`），严格区分于快照已采但无阻塞者的 `[no visible blocker at snapshot]`。
 - **V8R6 与 V9 差异**：无 `sys_locks.waitstart` 的版本按 `state_change` 显示上界估算 `<=Ns (est.)`。
 
 ## 实测示例（KES V9 主库，通过 `--lock-wait-warn 1 --tree` 触发，80 列）
