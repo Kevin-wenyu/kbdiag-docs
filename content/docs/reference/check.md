@@ -26,36 +26,54 @@ kbdiag check --html ./patrol.html --html-raw-sql
 
 ## Verdict & Reading Output
 
-- **`FAIL` (`exit=2`)** / **`WARN` (`exit=1`)**: Any domain triggers a rule finding; `[NEXT]` prioritizes `FAIL` then `WARN` drilldowns ahead of missing-coverage items so confirmed incidents are never crowded out.
-- **`UNKNOWN` (`exit=3`)**: Missing/skipped/error/redacted coverage without a higher-severity finding; failed/skipped probes are listed in top `[COVERAGE]` and affected domains are summarized under `[SUMMARY]` (`Missing domains`) and wrapped cleanly inside `[DOMAIN MATRIX]`.
+- **`FAIL` (`exit=2`)** / **`WARN` (`exit=1`)**: Any domain triggers a rule finding; `NEXT` prioritizes `FAIL` then `WARN` drilldowns ahead of missing-coverage items so confirmed incidents are never crowded out.
+- **`UNKNOWN` (`exit=3`)**: Missing/skipped/error/redacted coverage without a higher-severity finding; failed/skipped probes are listed in top `COVERAGE` and affected domains are summarized under `SUMMARY` (`missing` / `Missing domains`) and wrapped cleanly inside `DOMAIN MATRIX`.
 - **`--html` security**: Zero JavaScript/external resources (`script-src 'none'`); HTML preserves non-SQL cells alongside `<redacted>` SQL placeholders and renders `redacted[]` privilege gaps.
 
 ## Example (KES V9 Primary, excerpt, `COLUMNS=80`)
 
 ```text
-check  UNKNOWN  (KingbaseES V009R002C016, primary, system@local,
-    endpoint=/tmp/.s.KINGBASE.54321, 2026-12-03T04:17:23Z)
+check  WARN  (KingbaseES V009R002C016, primary, system@local,
+    endpoint=/tmp/.s.KINGBASE.54321, 2026-12-06T15:17:48Z)
 
-[COVERAGE]
-  space.disk: skipped (insufficient_privilege: statfs
-    /data/kingbase/data/sys_wal: permission denied)
+SUMMARY
+-------
+  findings : 0 FAIL, 1 WARN
+  coverage : 9/9 covered, 0 missing
 
-[SUMMARY]
-  0 FAIL, 0 WARN | covered 8/9 | missing 1
-  Missing domains: disk
-
-[DOMAIN MATRIX]
-  DOMAIN | STATUS | VERDICT | SUMMARY | DRILLDOWN
-  connections | ok | OK | within collected thresholds | kbdiag session
-  license | ok | OK | within collected thresholds | kbdiag server license
-  disk | skipped | UNKNOWN
-    incomplete evidence; missing: space.disk=skipped
-    kbdiag space
+DOMAIN MATRIX
+-------------
+  row 1
+    DOMAIN    : connections
+    STATUS    : ok
+    VERDICT   : OK
+    SUMMARY   : within collected thresholds
+    DRILLDOWN : kbdiag session
   ...
-  txn | ok | OK | within collected thresholds | kbdiag txn
+  row 5
+    DOMAIN    : slots
+    STATUS    : ok
+    VERDICT   : WARN
+    SUMMARY : replication slot repmgr_slot_2 is inactive, retaining 5670 kB WAL,
+                xmin 77390 holding back the vacuum horizon
+    DRILLDOWN : kbdiag slots
+  ...
+  row 9
+    DOMAIN    : txn
+    STATUS    : ok
+    VERDICT   : OK
+    SUMMARY   : within collected thresholds
+    DRILLDOWN : kbdiag txn
 
-[NEXT]
-  kbdiag space  # disk: inspect findings or restore coverage
+FINDINGS
+--------
+  [WARN] slot.inactive replication slot repmgr_slot_2 is inactive, retaining
+    5670 kB WAL, xmin 77390 holding back the vacuum horizon
+
+NEXT
+----
+  kbdiag -h '/tmp' -p 54321 -U 'system' -d 'test' slots
+    # slots: investigate WARN finding
 ```
 
 ## Related Commands

@@ -29,28 +29,32 @@ kbdiag repl --json
   - `inst.upstream`：备库缺少 walreceiver 进程或断联超过 `wal_receiver_timeout`。
   - `repl.replay_paused`：备库处于 `sys_wal_replay_pause()` 暂停回放状态。
   - `repl.sync_short`：`synchronous_commit` 启用同步等待，但当前 `sync` / `quorum` 候选数少于配置要求。
-- **`UNKNOWN`（`exit=3`）**：探针失败/跳过、同步名配置无法解析，或列状态被权限脱敏（`[REDACTED]`）。
+- **`UNKNOWN`（`exit=3`）**：探针失败/跳过、同步名配置无法解析，或列状态被权限脱敏（`REDACTED`）。
 
 ## 实测示例（KES V9 备库，80 列）
 
 ```text
-repl  WARN  (standby, system@local, endpoint=/tmp/.s.KINGBASE.54321,
-    2026-12-02T16:18:25Z)
-[FINDINGS]
-  WARN inst.upstream: the standby has no WAL receiver and is not receiving WAL
-    from the primary: if the primary fails now, no standby can take over
-[UPSTREAM]
-  status    (no walreceiver process)
-[REPLAY]
-  received                   10/3F4D2A00
-  replayed                   10/3F4D2A00  (caught up with what was received)
-  last replayed transaction  2d 9h ago
-  paused                     no
-[DOWNSTREAMS]
-  0
+repl  OK  (standby, system@local, endpoint=/tmp/.s.KINGBASE.54321,
+    2026-12-06T15:19:29Z)
+
+UPSTREAM
+--------
+  status   : streaming
+  upstream : 10.10.10.21:54321
+  slot     : repmgr_slot_2
+  last_msg : 11s ago
+
+REPLAY
+------
+  received                  : 10/53016310
+  replayed                  : 10/53016310  (caught up with what was received)
+  last replayed transaction : 11s ago
+  paused                    : no
+
+DOWNSTREAMS
+-----------
+  count : 0
   No downstream replicas observed
-[NEXT]
-  kbdiag slots  # run on the primary: is this standby's slot inactive?
 ```
 
 ## 关联命令

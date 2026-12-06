@@ -36,28 +36,41 @@ kbdiag freeze --json
 
 ```text
 freeze  OK  (KingbaseES V009R002C016, primary, system@local,
-    endpoint=/tmp/.s.KINGBASE.54321, db=test, 2026-12-02T15:56:43Z)
-[SCOPE]
-  schemas=all (current database; db-level freeze is instance-wide)
-[LIMITS]
-  autovacuum_freeze_max_age            10000000000
-  autovacuum_multixact_freeze_max_age  20000000000
-  xid stop limit                       64-bit xid (32-bit PG12 stop limit not
+    endpoint=/tmp/.s.KINGBASE.54321, db=test, 2026-12-06T15:17:51Z)
+
+SCOPE
+-----
+  schemas=all (current database; pass --schema to narrow tables)
+
+LIMITS
+------
+  autovacuum_freeze_max_age           : 10000000000
+  autovacuum_multixact_freeze_max_age : 20000000000
+  xid stop limit                      : 64-bit xid (32-bit PG12 stop limit not
     applicable)
-[DATABASES]
-  7
+
+DATABASES
+---------
+  count : 7
   name        xid age  of freeze max  mxid age  xids left
-  esrep       5578     0%             0         -
-  kingbase    5578     0%             0         -
-  oneta_demo  5578     0%             0         -
-  security    5578     0%             0         -
-  template0   5578     0%             0         -
-  template1   5578     0%             0         -
-  test        5578     0%             0         -
-[TABLES IN TEST]
-  176, oldest first
-  information_schema.sql_features  table
-    xid_age=5578  mxid_age=0  heap_est=56 kB
+  ----------  -------  -------------  --------  ---------
+  esrep        145141             0%         0          -
+  kingbase     145141             0%         0          -
+  oneta_demo   145141             0%         0          -
+  security     145141             0%         0          -
+  template0    145141             0%         0          -
+  template1    145141             0%         0          -
+  test         145141             0%         0          -
+
+TABLES IN TEST
+--------------
+  count : 174 (oldest first)
+  row 1
+    relation    : information_schema.sql_features
+    kind        : table
+    xid age     : 145141
+    mxid age    : 0
+    heap (est.) : 56 kB
   ...
 ```
 

@@ -310,5 +310,34 @@ class ReconciliationTests(unittest.TestCase):
             self.assertTrue(any('verify: kbdiag' in e for e in errors))
             self.assertTrue(any('--bogus' in e for e in errors))
 
+    def test_legacy_bracket_sections_and_old_headers_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'cli-manifest.json').write_text((self.REPO_ROOT / 'cli-manifest.json').read_text())
+            ref = root / 'content/docs/reference/server.md'
+            ref.parent.mkdir(parents=True, exist_ok=True)
+            ref.write_text(
+                'Check `[COVERAGE]` and `[NEXT]` while `[WARN]` is allowed.\n'
+                '```text\ninst.summary  OK  (primary)\n[LICENSE]\n  [WARN] ok\n```\n'
+            )
+            errors = module.validate_examples_and_format(root, root / 'cli-manifest.json')
+            self.assertTrue(any('legacy command name' in e for e in errors))
+            self.assertTrue(any('legacy bracket section header' in e and '[LICENSE]' in e for e in errors))
+            self.assertTrue(any('legacy bracket section reference' in e and '[COVERAGE]' in e for e in errors))
+            self.assertFalse(any('[WARN]' in e for e in errors))
+
+    def test_modern_underline_sections_and_indented_findings_allowed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'cli-manifest.json').write_text((self.REPO_ROOT / 'cli-manifest.json').read_text())
+            ref = root / 'content/docs/reference/wal.md'
+            ref.parent.mkdir(parents=True, exist_ok=True)
+            ref.write_text(
+                'Inspect `NEXT` and `[WARN]` badges.\n'
+                '```text\nwal archive  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321, 2026-12-06T12:00:00Z)\n\n'
+                'FINDINGS\n--------\n  [WARN] archive.sample\n```\n'
+            )
+            self.assertEqual(module.validate_examples_and_format(root, root / 'cli-manifest.json'), [])
+
 if __name__=='__main__':
     unittest.main()

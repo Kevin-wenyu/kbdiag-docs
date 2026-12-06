@@ -407,12 +407,23 @@ def validate_examples_and_format(repo_root, manifest_path=MANIFEST_PATH):
 
             # Fenced code blocks
             in_fence = False
+            fence_lang = ''
             for lineno, line in enumerate(text.splitlines(), 1):
                 stripped = line.strip()
                 if stripped.startswith('```'):
-                    in_fence = not in_fence
+                    if not in_fence:
+                        in_fence = True
+                        fence_lang = stripped[3:].strip().lower()
+                    else:
+                        in_fence = False
+                        fence_lang = ''
                     continue
                 if in_fence:
+                    if fence_lang in ('', 'text'):
+                        if re.match(r'^\[[A-Z][A-Z0-9 _.-]+(?:\s+\([^]]*\))?\]\s*$', line):
+                            errors.append(f'{rel}:{lineno}: legacy bracket section header in example output: {stripped}')
+                        elif re.match(r'^(?:inst\.summary|params|archive)\s+(?:OK|WARN|FAIL|UNKNOWN)\b', line):
+                            errors.append(f'{rel}:{lineno}: legacy command name in example header: {stripped}')
                     cand = re.sub(r'^\s*(?:\$\s*)?', '', line)
                     if re.match(r'^(?:~/|\./)?kbdiag\s+\S', cand):
                         err = _validate_cli_invocation(cand, cmd_flags, f'{rel}:{lineno}')
@@ -420,8 +431,11 @@ def validate_examples_and_format(repo_root, manifest_path=MANIFEST_PATH):
                             errors.append(err)
                 else:
                     for span in re.findall(r'`([^`\n]+)`', line):
-                        if re.match(r'^(?:~/|\./)?kbdiag\s+\S', span.strip()):
-                            err = _validate_cli_invocation(span.strip(), cmd_flags, f'{rel}:{lineno}')
+                        token = span.strip()
+                        if re.match(r'^\[[A-Z][A-Z0-9 _.-]+\]$', token) and token[1:-1] not in {'OK', 'WARN', 'FAIL', 'UNKNOWN', 'INFO'}:
+                            errors.append(f'{rel}:{lineno}: legacy bracket section reference in prose: `{token}`')
+                        if re.match(r'^(?:~/|\./)?kbdiag\s+\S', token):
+                            err = _validate_cli_invocation(token, cmd_flags, f'{rel}:{lineno}')
                             if err:
                                 errors.append(err)
 

@@ -31,7 +31,7 @@ kbdiag session waits             # group active/waiting sessions by wait event
 - **`WARN` (`exit=1`)**: Open `idle in transaction` session `>= 300s` (`--idle-in-txn-warn`), or wait `>= 10s` (`--lock-wait-warn`) on `session <pid>`.
 - **`OK` (`exit=0`)**: All visible sessions within configured thresholds.
 - **`UNKNOWN` (`exit=3`)**: Non-monitoring roles unable to read other sessions' SQL/waits see `REDACTED` and visible counts rather than fake `0` activity.
-- **`session <pid>` / `session waits`**: `session <pid>` labels `idle in transaction` queries `[LAST SQL]` and prints blocker jump commands; `session waits` separates idle background/`walsender` loops from active waits.
+- **`session <pid>` / `session waits`**: `session <pid>` labels `idle in transaction` queries `LAST SQL` and prints blocker jump commands; `session waits` separates idle background/`walsender` loops from active waits.
 
 ## Example (KES V9 Primary, excerpt)
 

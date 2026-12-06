@@ -24,31 +24,46 @@ kbdiag space --json
 
 - **`FAIL` (`exit=2`)**: `space.disk_full` when free space on a `data_directory` or `wal` filesystem drops below one WAL segment (`wal_segment_size`).
 - **`OK` (`exit=0`)**: All probes collected cleanly with no redacted sizes and at least one WAL segment free on `data_directory` and `wal` filesystems.
-- **`UNKNOWN` (`exit=3`)**: Remote connection (`space.disk: not_applicable`), missing `sys_wal` or `tablespace` `statfs` permission (`partial: skipped`), denied `sys_ls_waldir()` (`kbdiag_ro`), or missing segment size. Surviving mounts remain visible under `[DISK]` even on partial skips.
+- **`UNKNOWN` (`exit=3`)**: Remote connection (`space.disk: not_applicable`), missing `sys_wal` or `tablespace` `statfs` permission (`partial: skipped`), denied `sys_ls_waldir()` (`kbdiag_ro`), or missing segment size. Surviving mounts remain visible under `DISK` even on partial skips.
 
 ## Example (KES V9 Primary, `COLUMNS=80`)
 
 ```text
-space  UNKNOWN  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
-    2026-12-03T03:58:01Z)
+space  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
+    2026-12-06T15:17:56Z)
 
-[COVERAGE]
-  space.disk: skipped (insufficient_privilege: statfs
-    /data/kingbase/data/sys_wal: permission denied)
-[DISK]
-  1 filesystem
-  partial: skipped (insufficient_privilege: statfs /data/kingbase/data/sys_wal:
-    permission denied)
-  holds           used   size    free   use
-  data_directory  31 GB  128 GB  97 GB  24%
-[WAL]
-  57 files, 896 MB
-  max_wal_size  1024 MB
-  wal_keep      0 bytes  (0 x 16 MB)
-[DATABASES]
-  5, total 26 GB
+DISK
+----
+  filesystems : 1
+  holds                 used    size   free  use
+  -------------------  -----  ------  -----  ---
+  data_directory, wal  30 GB  128 GB  97 GB  24%
+
+WAL
+---
+  files        : 39 files
+  total_size   : 608 MB
+  max_wal_size : 1024 MB
+  wal_keep     : 0 bytes  (0 x 16 MB)
+
+DATABASES
+---------
+  count : 5
+  total : 26 GB
+  database     size
+  ----------  -----
   oneta_demo  26 GB
   test        17 MB
+  esrep       17 MB
+  kingbase    16 MB
+  security    16 MB
+
+TABLESPACES
+-----------
+  count : 3
+  name         location               size
+  -----------  -------------------  ------
+  sys_default  (in data_directory)   26 GB
 ```
 
 ## Related Commands
