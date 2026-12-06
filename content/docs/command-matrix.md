@@ -5,7 +5,7 @@ description: "MECE-enumerated CLI command and flag matrix for kbdiag, synced wit
 weight: 50
 ---
 
-Generated directly from `e2e/matrix/cases.json`, covering **29 visible command paths** (100% flag coverage, zero duplicates, enforced by `TestMECECommandMatrixCoverage`) plus **17 hidden compatibility aliases** (**124 cases total**).
+Generated directly from `e2e/matrix/cases.json`, covering **29 visible command paths** (100% flag coverage, zero duplicates, enforced by `TestMECECommandMatrixCoverage`) plus **17 sampled hidden compatibility routes** (**124 cases total**).
 
 - Command cards: [Command reference]({{< relref "/docs/reference" >}})
 - Output conventions & verdicts: [Read results]({{< relref "/docs/get-started/reading-results" >}})

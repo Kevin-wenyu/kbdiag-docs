@@ -164,7 +164,7 @@
           "title": "kbdiag",
           "lines": [
             {
-              "text": "verify: kbdiag session 435308"
+              "text": "kbdiag session 435308"
             }
           ]
         }

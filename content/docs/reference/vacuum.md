@@ -55,12 +55,12 @@ vacuum  WARN  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321, db=test,
   public.kbdiag_s1_lock_target  due=-  autovacuum=on
     dead=1  live=1  threshold=50  last_auto=never  last_vac=never
 [NEXT]
-  fix: VACUUM kb_vac_day3.orders  # connected to database test; requires table
+  VACUUM kb_vac_day3.orders  # connected to database test; requires table
     owner or superuser; turn autovacuum back on with ALTER TABLE ... RESET
     (autovacuum_enabled) unless it was turned off on purpose
-  verify: kbdiag txn  # if dead tuples remain after VACUUM: the oldest
+  kbdiag txn  # if dead tuples remain after VACUUM: the oldest
     transaction holding back the horizon
-  verify: kbdiag slots  # or a replication slot's xmin
+  kbdiag slots  # or a replication slot's xmin
 ```
 
 ## Related Commands

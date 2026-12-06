@@ -50,7 +50,7 @@ repl  WARN  (standby, system@local, endpoint=/tmp/.s.KINGBASE.54321,
   0
   No downstream replicas observed
 [NEXT]
-  verify: kbdiag slots  # run on the primary: is this standby's slot inactive?
+  kbdiag slots  # run on the primary: is this standby's slot inactive?
 ```
 
 ## Related Commands

@@ -13,7 +13,7 @@ languages:
     weight: 1
     title: *siteTitle
     params:
-      description: "Command-line diagnostics for KingbaseES: a verdict, the evidence and the next step for sessions, locks, transactions, waits and replication slots."
+      description: "Read-only CLI diagnostics for KingbaseES V8R6 + V9 across 18 commands and 7 groups: runtime, workload, storage, WAL, replication, and bounded health patrol."
   zh:
     label: 简体中文
     locale: zh-CN
@@ -21,7 +21,7 @@ languages:
     title: *siteTitle
     hasCJKLanguage: true
     params:
-      description: 面向 KingbaseES 的命令行诊断工具：会话、锁、事务、等待和复制槽，给结论、给证据、给下一步。
+      description: 面向 KingbaseES V8R6 + V9 的只读命令行诊断工具，涵盖 7 组 18 个规范命令：会话锁等待、负载采样、空间对象、WAL 与复制、综合巡检。
   # Keep French declared so Hugo recognizes .fr.md as a disabled translation.
   fr:
     label: Français
