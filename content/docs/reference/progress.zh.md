@@ -24,21 +24,15 @@ kbdiag progress --json
 
 ## 判定与输出解读
 
-- **`OK`（`exit=0`）**：全部进度视图采集成功且无脱敏行；若 `CREATE INDEX CONCURRENTLY` 正在等待老事务提交，会给出 `[NEXT]` 指向 `kbdiag lock`。
-- **`UNKNOWN`（`exit=3`）**：任一视图失败/超时，或非监控账号无法查看他人操作的 `phase`（`[REDACTED] progress.list.phase`）；采不全时绝不误报“无运行中操作”。
+- **`OK`（`exit=0`）**：全部进度视图采集成功且无脱敏行；若 `CREATE INDEX CONCURRENTLY` 正在等待老事务提交，会给出 `NEXT` 指向 `kbdiag lock`。
+- **`UNKNOWN`（`exit=3`）**：任一视图失败/超时，或非监控账号无法查看他人操作的 `phase`（`REDACTED` `progress.list.phase`）；采不全时绝不误报“无运行中操作”。
 
 ## 实测示例（KES V9 主库，80 列）
 
 ```text
 progress  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321, db=test,
-    2026-12-02T16:02:22Z)
-[RUNNING]
-  1
-  pid 94505  CREATE INDEX CONCURRENTLY  db=test  rel=kb_prog_day3.big  1s
-    phase=waiting for old snapshots (1 waiting txns)  progress=42 / 43 blocks
-    (97%)
-[NEXT]
-  kbdiag lock  # inspect transactions holding back waiting index build
+    2026-12-06T15:17:52Z)
+  No running operations observed (collected progress views only)
 ```
 
 ## 关联命令

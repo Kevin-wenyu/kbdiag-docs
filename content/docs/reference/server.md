@@ -36,46 +36,69 @@ kbdiag server --json
 ## Examples (KES V9 Primary, excerpt, `COLUMNS=80`)
 
 ```text
-inst.summary  OK  (KingbaseES V009R002C016, primary, system@local,
-    endpoint=/tmp/.s.KINGBASE.54321, 2026-12-03T09:40:35Z)
-[INST.IDENTITY]
+server  OK  (KingbaseES V009R002C016, primary, system@local,
+    endpoint=/tmp/.s.KINGBASE.54321, 2026-12-06T15:17:52Z)
+
+INST.IDENTITY
+-------------
   ok, 1 rows
   full_version=KingbaseES V009R002C016 | server_version_num=120001 |
     database_mode=oracle | role=primary
-[INST.INFO]
+
+INST.INFO
+---------
   ok, 1 rows
-  version=V009R002C016 | connections=2 | max_connections=100 |
-    usable_connections=97
+  version=V009R002C016 | start_time=2026-12-06T15:17:09Z | uptime_s=43.4 |
+    connections=4 | max_connections=100 | superuser_reserved_connections=3 |
+    data_directory=/data/kingbase/data | port=54321 | usable_connections=97
 ...
 ```
 
 ```text
-params  OK  (KingbaseES V009R002C016, primary, system@local,
-    endpoint=/tmp/.s.KINGBASE.54321, 2026-12-03T04:05:00Z)
-[PENDING RESTART]
-  0
-[CHANGED]
-  45 parameters not at their default (sources other than default, override and
-    this connection)
+server params  OK  (KingbaseES V009R002C016, primary, system@local,
+    endpoint=/tmp/.s.KINGBASE.54321, 2026-12-06T15:17:53Z)
+
+PENDING RESTART
+---------------
+  count : 0
+
+CHANGED
+-------
+  count : 45 parameters not at their default (sources other than default,
+    override and this connection)
+  row 1
+    name    : archive_command
+    setting : exit 0
+    source  : configuration file
+    file    : kingbase.conf:236
+  row 2
+    name    : archive_mode
+    setting : always
+    source  : configuration file
+    file    : kingbase.conf:234
   ...
-  archive_command = exit 0
-    source=configuration file  file=kingbase.conf:236
-  archive_mode = always
-    source=configuration file  file=kingbase.conf:234
 ```
 
 ```text
-[LICENSE]
-  left             171 days
-  file             /data/kingbase/app/KESRealPro/V009R002C016/Server/bin/../../l
-    icense.dat
-  product          KingbaseES
-  version          V009
-  validity         180
-  mac              00:00:00:00:00:00
-  max connections  0
+server license  OK  (KingbaseES V009R002C016, primary, system@local,
+    endpoint=/tmp/.s.KINGBASE.54321, 2026-12-06T15:17:54Z)
+
+LICENSE
+-------
+  left            : 168 days
+  file            : /data/kingbase/app/KESRealPro/V009R002C016/Server/bin/../../
+    license.dat
+  product         : KingbaseES
+  edition         : -
+  version         : V009
+  produced on     : 2026-01-14
+  validity        : 180
+  floating base   : -
+  mac             : 00:00:00:00:00:00
+  max connections : 0
   KES checks the license only when the instance starts
-  note: file path and MAC shown verbatim (not redacted); scrub before sharing
+  note: file path and MAC are shown verbatim (not redacted); scrub before
+    sharing
 ```
 
 ## Related Commands

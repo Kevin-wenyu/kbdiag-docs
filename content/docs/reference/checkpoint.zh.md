@@ -26,38 +26,46 @@ kbdiag checkpoint --json
 
 - **`OK`（`exit=0`）**：三项探针全部采集成功（纯展示语义，不凭累计计数直接判告警）。
 - **`UNKNOWN`（`exit=3`）**：任一探针超时、报错或无权限。
-- **`[NEXT]` 引导**：当请求检查点多于定时检查点或存在 `buffers_backend_fsync > 0` 时指向 `kbdiag wal`；未开 `log_checkpoints` 时给出检查建议。
+- **`NEXT` 引导**：当请求检查点多于定时检查点或存在 `buffers_backend_fsync > 0` 时指向 `kbdiag wal`；未开 `log_checkpoints` 时给出检查建议。
 
 ## 实测示例（KES V9 主库，80 列）
 
 ```text
 checkpoint  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
-    2026-12-02T16:12:53Z)
-[LAST CHECKPOINT]
-  time  2026-12-02T16:04:29Z  (8m 25s ago)
-  redo  10/400FB450  (000000010000001000000040)
-[STATISTICS]
-  stats_reset=2026-11-29T09:11:20Z (3d 7h ago)
-  checkpoints           673: 673 timed, 0 requested (0%; requested covers WAL
+    2026-12-06T15:17:49Z)
+
+LAST CHECKPOINT
+---------------
+  time : 2026-12-06T12:40:39Z  (2h 37m ago)
+  redo : 10/53000028  (000000010000001000000053)
+
+STATISTICS
+----------
+  window               : stats_reset=2026-12-05T14:35:42Z (1d 0h ago)
+  checkpoints          : 120: 61 timed, 59 requested (49%; requested covers WAL
     volume, CHECKPOINT, base backups, promotion)
-  write, sync time      3m 57s, 704 ms
-  buffers written       12929: checkpointer 2226 (17%), bgwriter 0 (0%),
-    backends and others 10703 (83%)
-  buffers allocated     9927
-  backend fsyncs        0
-  bgwriter stopped      0 times at bgwriter_lru_maxpages
-  window average rates  0.002 checkpoints/s; 0.002 timed/s; 0.000 requested/s
-  buffer rates          0.05 blocks/s written (checkpoint 0.01, bgwriter 0.00,
-    backend 0.04); 0.03 blocks/s allocated
-[SETTINGS]
-  checkpoint_timeout            5m 0s
-  max_wal_size                  1024 MB
-  checkpoint_completion_target  0.5
-  checkpoint_warning            30s
-  log_checkpoints               off
-[NEXT]
-  SHOW log_checkpoints  # consider enabling log_checkpoints = on for timing and
-    write/sync logs
+  write, sync time     : 17m 56s, 256 ms
+  buffers written      : 32402: checkpointer 20101 (62%), bgwriter 0 (0%),
+    backends and others 12301 (38%)
+  buffers allocated    : 23006
+  backend fsyncs       : 0
+  bgwriter stopped     : 0 times at bgwriter_lru_maxpages
+  window average rates : 0.001 checkpoints/s; 0.001 timed/s; 0.001 requested/s
+  buffer rates         : 0.36 blocks/s written (checkpoint 0.23, bgwriter 0.00,
+    backend 0.14); 0.26 blocks/s allocated
+
+SETTINGS
+--------
+  checkpoint_timeout           : 5m 0s
+  max_wal_size                 : 1024 MB
+  checkpoint_completion_target : 0.5
+  checkpoint_warning           : 30s
+  log_checkpoints              : off
+
+NEXT
+----
+  SHOW log_checkpoints
+    # consider enabling log_checkpoints = on for timing and write/sync logs
 ```
 
 ## 关联命令

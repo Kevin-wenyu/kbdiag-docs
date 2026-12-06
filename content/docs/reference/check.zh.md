@@ -26,36 +26,54 @@ kbdiag check --html ./patrol.html --html-raw-sql
 
 ## 判定与输出解读
 
-- **`FAIL`（`exit=2`）** / **`WARN`（`exit=1`）**：任一域命中异常规则；`[NEXT]` 优先排入 `FAIL`、其次 `WARN`，再补缺失域提示，避免已确认故障被缺覆盖条目挤掉。
-- **`UNKNOWN`（`exit=3`）**：无更高严重度告警但存在未采集/权限遮蔽；顶部 `[COVERAGE]` 列出异常/跳过探针，受影响域汇总于 `[SUMMARY]` 的 `Missing domains:` 下（不重复输出单独的覆盖摘要块），矩阵摘要在窄终端自动完整换行。
+- **`FAIL`（`exit=2`）** / **`WARN`（`exit=1`）**：任一域命中异常规则；`NEXT` 优先排入 `FAIL`、其次 `WARN`，再补缺失域提示，避免已确认故障被缺覆盖条目挤掉。
+- **`UNKNOWN`（`exit=3`）**：无更高严重度告警但存在未采集/权限遮蔽；顶部 `COVERAGE` 列出异常/跳过探针，受影响域汇总于 `SUMMARY`（`Missing domains`）下，矩阵在窄终端自动换行。
 - **`--html` 安全边界**：完全静态（`script-src 'none'`），非 SQL 探针列完整保留，且会单独列出权限遮蔽字段（`Redacted fields`）。
 
 ## 实测示例（KES V9 主库节选，80 列）
 
 ```text
-check  UNKNOWN  (KingbaseES V009R002C016, primary, system@local,
-    endpoint=/tmp/.s.KINGBASE.54321, 2026-12-03T04:17:23Z)
+check  WARN  (KingbaseES V009R002C016, primary, system@local,
+    endpoint=/tmp/.s.KINGBASE.54321, 2026-12-06T15:17:48Z)
 
-[COVERAGE]
-  space.disk: skipped (insufficient_privilege: statfs
-    /data/kingbase/data/sys_wal: permission denied)
+SUMMARY
+-------
+  findings : 0 FAIL, 1 WARN
+  coverage : 9/9 covered, 0 missing
 
-[SUMMARY]
-  0 FAIL, 0 WARN | covered 8/9 | missing 1
-  Missing domains: disk
-
-[DOMAIN MATRIX]
-  DOMAIN | STATUS | VERDICT | SUMMARY | DRILLDOWN
-  connections | ok | OK | within collected thresholds | kbdiag session
-  license | ok | OK | within collected thresholds | kbdiag server license
-  disk | skipped | UNKNOWN
-    incomplete evidence; missing: space.disk=skipped
-    kbdiag space
+DOMAIN MATRIX
+-------------
+  row 1
+    DOMAIN    : connections
+    STATUS    : ok
+    VERDICT   : OK
+    SUMMARY   : within collected thresholds
+    DRILLDOWN : kbdiag session
   ...
-  txn | ok | OK | within collected thresholds | kbdiag txn
+  row 5
+    DOMAIN    : slots
+    STATUS    : ok
+    VERDICT   : WARN
+    SUMMARY : replication slot repmgr_slot_2 is inactive, retaining 5670 kB WAL,
+                xmin 77390 holding back the vacuum horizon
+    DRILLDOWN : kbdiag slots
+  ...
+  row 9
+    DOMAIN    : txn
+    STATUS    : ok
+    VERDICT   : OK
+    SUMMARY   : within collected thresholds
+    DRILLDOWN : kbdiag txn
 
-[NEXT]
-  kbdiag space  # disk: inspect findings or restore coverage
+FINDINGS
+--------
+  [WARN] slot.inactive replication slot repmgr_slot_2 is inactive, retaining
+    5670 kB WAL, xmin 77390 holding back the vacuum horizon
+
+NEXT
+----
+  kbdiag -h '/tmp' -p 54321 -U 'system' -d 'test' slots
+    # slots: investigate WARN finding
 ```
 
 ## 关联命令

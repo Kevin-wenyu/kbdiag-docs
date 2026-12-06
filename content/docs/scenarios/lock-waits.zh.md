@@ -16,11 +16,11 @@ kbdiag session <pid>
 kbdiag txn
 ```
 
-多次命令之间的快照可能发生变化。`lock <pid>` 与 `--table` 只过滤展示链路，`[GLOBAL FINDINGS]` 仍按已采集的全量锁记录判定；仅阻塞关系采边（查找持锁方 PID）设全局上限 50 个等待 PID。跨库锁 OID 不会按当前库同名表解析。
+多次命令之间的快照可能发生变化。`lock <pid>` 与 `--table` 只过滤展示链路，`GLOBAL FINDINGS` 仍按已采集的全量锁记录判定；仅阻塞关系采边（查找持锁方 PID）设全局上限 50 个等待 PID。跨库锁 OID 不会按当前库同名表解析。
 
 ## 核对事务负责人
 
-`session <pid>` 展示完整 SQL（`idle in transaction` 标为 `[LAST SQL]`）、等待事件、持锁/等锁明细与事务时长。`idle in transaction` 仅表示事务未结束，不证明它一定阻塞他人。再用 `txn` 核查老事务及可独立持锁的两阶段提交（`2PC`）。
+`session <pid>` 展示完整 SQL（`idle in transaction` 标为 `LAST SQL`）、等待事件、持锁/等锁明细与事务时长。`idle in transaction` 仅表示事务未结束，不证明它一定阻塞他人。再用 `txn` 核查老事务及可独立持锁的两阶段提交（`2PC`）。
 
 ## 操作前验证
 

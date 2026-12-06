@@ -36,45 +36,22 @@ kbdiag txn --json                       # raw 64-bit XID strings (txn.target) an
 - **Usage error (`exit=64`)**: `--xid` and `--gid` together, `--xid <= 0`/non-decimal, or empty `--gid=""`.
 - **Owner vs horizon isolation**: Sessions or slots holding only `backend_xmin` / `slot.xmin` / `catalog_xmin` are reported cleanly as `horizon_reference` without inheriting that session's own `xact_age_s` or SQL as the target's fault. On standbys, check `2PC` on the primary and never commit/roll back without consulting the coordinator.
 
-## Example (KES V9 Primary, `--xact-warn 1 --prepared-warn 1`, `COLUMNS=80`)
+## Example (KES V9 Primary, `COLUMNS=80`)
 
 ```text
-txn  WARN  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
-    2026-12-02T15:14:41Z)
+txn  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
+    2026-12-06T15:17:57Z)
 
-[WARN] txn.long  session 92181 has had a transaction open for 2s, now idle in
-  transaction
-  kbdiag session 92181  # what it is running, which locks it holds,
-    whether it blocks anyone
+OVERVIEW
+--------
+  oldest observed xid/xmin : 77390
+  horizon holder : slot repmgr_slot_2 xmin
+  No open transactions observed
+  No prepared transactions observed
 
-[WARN] txn.prepared  two-phase transaction kbdiag_txn_2pc_day3 prepared 1s ago
-  and not finished, holding back the vacuum horizon
-  kbdiag txn --json  # check the 2PC coordinator in database test for
-    the intended outcome before COMMIT PREPARED or ROLLBACK PREPARED
-
-[OVERVIEW]
-  oldest observed xid/xmin : 6641
-  +- horizon holder : slot repmgr_slot_2 xmin
-
-[OPEN TRANSACTIONS]
-  open : 2 | hidden/untracked without visible xid : 0
-  +- PID 92181 | idle in transaction | xact 2s
-     > xid=6681 xmin=- | system/test
-     > UPDATE public.kb_txn_day3 SET val='held' WHERE id=1;
-  +- PID 92179 | idle in transaction | xact 2s
-     > xid=- xmin=6681 | system/test
-     > SELECT count(*) FROM public.kb_txn_day3;
-
-[PREPARED TRANSACTIONS]
-  prepared : 1
-  Check the 2PC coordinator before deciding to commit or roll back.
-  +- 2PC | xid 6682 | age 1s
-     > gid=kbdiag_txn_2pc_day3 | system/test
-
-[NEXT]
-  - inspect horizon/transaction: kbdiag session 92181
-  - inspect slot horizon: kbdiag slots
-  - check 2PC coordinator before commit/rollback: kbdiag txn --json
+NEXT
+----
+  kbdiag -h '/tmp' -p 54321 -U 'system' -d 'test' slots  # inspect slot horizon
 ```
 
 ## Related Commands
