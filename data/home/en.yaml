@@ -26,7 +26,7 @@
         ]
       }
     ],
-    "lead": "Read-only diagnostics for KES V8R6 + V9. One static binary, 17 canonical commands: a verdict, the evidence and the next step.",
+    "lead": "Read-only diagnostics for KES V8R6 + V9. One static binary, 18 canonical commands: a verdict, the evidence and the next step.",
     "actions": [
       {
         "label": "Run your first check",
@@ -55,43 +55,49 @@
   },
   "cards": {
     "eyebrow": "FIND YOUR STARTING POINT",
-    "title": "17 commands, six groups",
+    "title": "18 commands, 7 groups",
     "columns": 3,
     "items": [
       {
-        "title": "Entry points",
-        "desc": "status, check",
+        "title": "Entry",
+        "desc": "status",
         "url": "docs/reference/#group-0",
         "icon": "fa-solid fa-terminal"
       },
       {
-        "title": "Runtime & concurrency",
+        "title": "Runtime & Concurrency",
         "desc": "session, lock, txn, progress",
         "url": "docs/reference/#group-1",
         "icon": "fa-solid fa-terminal"
       },
       {
         "title": "Workload",
-        "desc": "sql",
+        "desc": "sql, profile",
         "url": "docs/reference/#group-2",
         "icon": "fa-solid fa-terminal"
       },
       {
-        "title": "Storage & objects",
+        "title": "Storage & Objects",
         "desc": "space, object, vacuum, freeze",
         "url": "docs/reference/#group-3",
         "icon": "fa-solid fa-terminal"
       },
       {
-        "title": "Persistence & writes",
+        "title": "Durability & Flush",
         "desc": "wal, checkpoint",
         "url": "docs/reference/#group-4",
         "icon": "fa-solid fa-terminal"
       },
       {
-        "title": "Replication & server",
+        "title": "Replication & Server",
         "desc": "repl, slots, cluster, server",
         "url": "docs/reference/#group-5",
+        "icon": "fa-solid fa-terminal"
+      },
+      {
+        "title": "Health Check",
+        "desc": "check",
+        "url": "docs/reference/#group-6",
         "icon": "fa-solid fa-terminal"
       }
     ]
