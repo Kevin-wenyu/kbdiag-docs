@@ -9,8 +9,8 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlsplit
 
-# PLAN's explicit list is 17 (2+4+1+4+2+4), despite its original "16" heading.
-COMMANDS = frozenset('status check session lock txn progress sql space object vacuum freeze wal checkpoint repl slots cluster server'.split())
+# Explicit canonical command list is 18 (2+4+2+4+2+4).
+COMMANDS = frozenset('status check session lock txn progress sql profile space object vacuum freeze wal checkpoint repl slots cluster server'.split())
 LEGACY = {
     'session': ('sessions', 'waits'), 'lock': ('locks',), 'sql': ('top',),
     'object': ('obj', 'table', 'top-objects', 'seq'), 'vacuum': ('maint',),

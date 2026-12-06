@@ -1,10 +1,10 @@
 ---
 title: "Command reference"
-description: "17 commands organized into six operational groups."
+description: "18 commands organized into six operational groups."
 weight: 10
 ---
 
-`kbdiag` provides **17** top-level commands grouped by operational workflow. Legacy command paths remain supported as hidden aliases without changing JSON compatibility.
+`kbdiag` provides **18** top-level commands grouped by operational workflow. Legacy command paths remain supported as hidden aliases without changing JSON compatibility.
 
 ## Entry points {#group-0}
 
@@ -27,6 +27,7 @@ weight: 10
 | Command | Question / drill-down |
 |---|---|
 | [`sql`]({{< relref "/docs/reference/sql" >}}) | `sql top`; `sql show --id=<int64>`; cumulative statistics |
+| [`profile`]({{< relref "/docs/reference/profile" >}}) | Bounded 1s–60s time-window delta (`--duration`) |
 
 ## Storage & objects {#group-3}
 

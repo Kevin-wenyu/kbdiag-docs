@@ -6,19 +6,28 @@ weight: 10
 
 ## Output layout
 
-Every command begins with a single header line identifying the command/operation ID, verdict, target identity, and timestamp. Depending on the command, it is followed by optional `[COVERAGE]` (`skipped`/`error`), `[REDACTED]` (masked fields), findings (`[FINDINGS]` or inline `[WARN]`/`[FAIL]` blocks on `session`/`lock`/`txn`), command-specific data sections, and `[NEXT]`.
+Every command begins with a single header line identifying the command/operation ID, verdict, target identity, and timestamp. Depending on the command, it is followed by optional `COVERAGE` (`skipped`/`error`), `REDACTED` (masked fields), command-specific data sections (`TITLE` + `----` underline, colon-aligned `key : value` pairs, borderless `---`-underlined tables), `FINDINGS`, and executable `NEXT` commands.
 
 ```text
 <command>  <VERDICT>  (<version>, <role>, <user>@<host>, endpoint=<target>, <collected_at>)
-[COVERAGE]
-  <probe_id>: skipped|error (<reason>)
-[REDACTED]
-  <probe_id>.<field>: <reason>
-[FINDINGS]            # session/lock/txn print [WARN]/[FAIL] directly
-  <LEVEL> <finding_id>: <symptom>
-    verify: <next command>
-[...command sections...]
-[NEXT]
+COVERAGE
+--------
+  <probe_id> : skipped|error (<reason>)
+
+REDACTED
+--------
+  <probe_id>.<field> : <reason>
+
+<SECTION>
+---------
+  <colon-aligned key : value or borderless table>
+
+FINDINGS
+--------
+  [<LEVEL>] <finding_id>  <symptom>
+
+NEXT
+----
   <next command or operator action>
 ```
 
@@ -30,7 +39,7 @@ Always verify target identity, collection time, and coverage before interpreting
 
 - **`point`** is an instantaneous snapshot; **`counter`** accumulates since stats reset; **`delta`** compares samples; **`estimate`** uses catalog statistics (`relpages`) rather than locking tables.
 - A current-database check (`object`, `vacuum`, `freeze` table list, lock table names) says nothing about tables in other databases.
-- `redacted` / `[REDACTED]` records privilege masking (`sys_monitor`, `sys_read_all_settings`, etc.); `skipped` and `error` mark uncollected probes; `not_applicable` marks role/environment inapplicability rather than failure.
+- `redacted` / `REDACTED` records privilege masking (`sys_monitor`, `sys_read_all_settings`, etc.); `skipped` and `error` mark uncollected probes; `not_applicable` marks role/environment inapplicability rather than failure.
 - `?` never means zero, and `-` never proves a healthy value; a higher-severity `FAIL`/`WARN` never hides coverage gaps.
 
 ## Example interpretation & safety

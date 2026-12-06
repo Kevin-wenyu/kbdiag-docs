@@ -29,37 +29,35 @@ kbdiag sql show -- -8006383000735440858    # negative positional ID after --
 
 ## Verdict & Reading Output
 
-- **`OK` (`exit=0`)**: Collected requested cumulative metrics and active match status cleanly; equal `queryid` entries across different `(dbid, userid)` pairs stay separate, never summed. When `--sql-db` and `--sql-user` are both omitted on `sql top`, `[STATEMENTS]` prints an explicit `scope: instance-wide across all databases` line while keeping `[HEADER]`'s `db=` as the connection database.
+- **`OK` (`exit=0`)**: Collected requested cumulative metrics and active match status cleanly; equal `queryid` entries across different `(dbid, userid)` pairs stay separate, never summed. When `--sql-db` and `--sql-user` are both omitted on `sql top`, `STATEMENTS` prints an explicit `scope: instance-wide across all databases` line while keeping the header's `db=` as the connection database.
 - **`UNKNOWN` (`exit=3`)**: `sys_stat_statements` missing/`track=none` with no rows, hidden `queryid` for non-monitoring accounts, or missing `sys_stat_activity.queryid` capability (e.g. KES V8R6, where `sql show` explicitly marks active matching unavailable).
 - **Cumulative window caveat**: Counters accumulate since the last statistics reset (or retain older rows when `sys_stat_statements.track=none`).
 
-## Example (KES V9 Primary, `COLUMNS=80`)
+## Example (KES V9 Primary)
 
 ```text
-sql.show  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321, db=test,
-    2026-12-02T15:23:05Z)
+sql show  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
+    db=kbdiag_lab_shop, 2026-12-06T12:21:09Z)
 
-[PROFILE]
-  +- queryid=555503969233108775; cumulative since statistics reset (reset time
-     unknown)
-  +- scope filter: sql_db=test sql_user=system
-  +- dbid=14753 userid=10 queryid=555503969233108775
-  |  database=test user=system
-  |  calls=1 total=1.25 s mean=1.25 s max=1.25 s rows=1
-  |  shared hit=866 read=0 temp written=0 blocks
-  |  SQL: SELECT pg_sleep($1) FROM public.kb_sql_day3 WHERE id = $2
+PROFILE
+-------
+  queryid=827240334874048532; cumulative since statistics reset (reset time unknown)
+  identity  : dbid=33215 userid=33211 queryid=827240334874048532
+  scope     : database=kbdiag_lab_shop user=kbdiag_lab_order
+  execution : calls=46491 total=1h 30m mean=117 ms max=29m 59s rows=46491
+  blocks    : shared hit=5025937 read=6 temp written=0
+  sql       : UPDATE audit_log SET body = $2 || extract($3 from clock_timestamp())::text WHERE id = $1
+  track=none: retained profiles may predate disabled collection
 
-[ACTIVE]
-  +- current active sessions; separate from cumulative counters
-  +- dbid=14753 userid=10 queryid=555503969233108775 pid=92579 age=2s
-     wait=Timeout/SysSleep
-
-[NEXT]
-  +- kbdiag session 92579
+ACTIVE
+------
+  current active sessions; separate from cumulative counters
+  no matching active sessions visible in this snapshot
 ```
 
 ## Related Commands
 
+- [`kbdiag profile`]({{< relref "/docs/reference/profile" >}}) — sample real-time WAL, database deltas, and wait events over a short window
 - [`kbdiag session`]({{< relref "/docs/reference/session" >}}) — inspect live PID details (`sql` activity, waits, locks)
 - [`kbdiag lock`]({{< relref "/docs/reference/lock" >}}) — check whether top execution time comes from lock contention
 - [`kbdiag space`]({{< relref "/docs/reference/space" >}}) — inspect temp file / disk headroom when `temp` or `io` leads

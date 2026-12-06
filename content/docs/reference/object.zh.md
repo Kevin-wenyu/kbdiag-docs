@@ -28,7 +28,7 @@ kbdiag object seq --schema app                    # 按剩余容量风险排序�
 | `object table [name]` | 按维度排序表（`--by=size\|rows\|dead\|seq_scan`、`--limit N` 默认 `20` / `0` 不限、`--partitioned`）或 6 维钻取单表（传 `[name]` 时传入列表专用参数返回退出码 `64`） |
 | `object index [name]` | 排序索引（`--by=size\|scans`、`--limit N` 默认 `20` / `0` 不限、`--unused`、`--invalid`）或按作用域唯一解析单索引明细（`obj.index.detail`；传目标名时不可混用 `--unused`/`--invalid`，退出码 `64`） |
 | `object seq [name]` | 检查序列数据类型上限与剩余可分配容量（`--limit N` 默认 `20` / `0` 不限） |
-| `--schema`、`--all-schemas`、`--exact` | 限定 schema 范围；主动启用精确测量（`pg_relation_size`/`pg_table_size`，备库索引扫描列保留 `NULL`；`[NEXT]` 透传 `-d` 与连接上下文） |
+| `--schema`、`--all-schemas`、`--exact` | 限定 schema 范围；主动启用精确测量（`pg_relation_size`/`pg_table_size`，备库索引扫描列保留 `NULL`；`NEXT` 透传 `-d` 与连接上下文） |
 
 ## 判定与输出解读
 
@@ -36,29 +36,30 @@ kbdiag object seq --schema app                    # 按剩余容量风险排序�
 - **`WARN`（`exit=1`）**：索引失效或未就绪（`obj.index_invalid`），或表级禁用 autovacuum 且死元组超线（单索引画像仅呈现客观计数与定义，绝不虚构膨胀率或 `DROP INDEX` 建议）。
 - **`UNKNOWN`（`exit=3`）**：`--exact` 超出预算或加锁超时、目标索引未找到或跨 schema 同名歧义（`obj.index_not_found` / `obj.index_ambiguous`，即使 `--all-schemas` 也不自动猜测）、备库查 `--unused`、受限序列无权读取或部分探针缺失。
 
-## 实测示例（KES V9 主库节选，80 列）
+## 实测示例（KES V9 主库节选）
 
 ```text
-obj.tables  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
-    db=test, 2026-12-02T15:34:53Z)
+object table  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
+    db=kbdiag_lab_shop, 2026-12-06T12:20:44Z)
 
-[SCOPE]
-  scope=current database, schemas=kb_obj_day3
+SCOPE
+-----
+  db=kbdiag_lab_shop, default system schemas excluded
 
-[TABLES]  4 rows  by=dead
-  +- kb_obj_day3.orders [none]
-     > size: self=64 kB subtree=64 kB exact=-
-     > tuples: est=500 live=500 dead=250 seq_scans=3
-  +- kb_obj_day3.events [parent]
-     > size: self=0 bytes subtree=16 kB exact=-
-     > tuples: est=150 live=0 dead=0 seq_scans=0
-  +- kb_obj_day3.events_p1 [leaf]
-     > size: self=8192 bytes subtree=8192 bytes exact=-
-     > tuples: est=99 live=99 dead=0 seq_scans=0
+TABLES
+------
+  rows : 9  (by=size)
+  table                  partition  self est.  subtree est.  exact    rows    live   dead  seq scans
+  ---------------------  ---------  ---------  ------------  -----  ------  ------  -----  ---------
+  public.orders          none           31 MB         31 MB      -  150000  150000      0          9
+  public.order_items     none           19 MB         19 MB      -  300000  300000      0       1705
+  public.account_ledger  none         8360 kB       8360 kB      -   50000   50000  11194         10
+  ... 6 more not shown (--limit 0 shows all)
 
-[NEXT]
-  kbdiag object table '"kb_obj_day3"."orders"' # drill one table
-  kbdiag object index --schema 'kb_obj_day3' # inspect indexes
+NEXT
+----
+  kbdiag -h '/tmp' -p 54321 -U 'system' -d 'kbdiag_lab_shop' object table '"public"."orders"'  # drill one table
+  kbdiag -h '/tmp' -p 54321 -U 'system' -d 'kbdiag_lab_shop' object index  # inspect indexes
 ```
 
 ## 关联命令

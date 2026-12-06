@@ -1,10 +1,10 @@
 ---
 title: "命令手册"
-description: "按运维场景分组的 17 个诊断命令。"
+description: "按运维场景分组的 18 个诊断命令。"
 weight: 10
 ---
 
-`kbdiag` 提供 **17** 个顶层命令，按排障工作流分为六组。旧版本扁平命令路径仍作为隐藏兼容别名保留。
+`kbdiag` 提供 **18** 个顶层命令，按排障工作流分为六组。旧版本扁平命令路径仍作为隐藏兼容别名保留。
 
 ## 总入口 {#group-0}
 
@@ -27,6 +27,7 @@ weight: 10
 | 命令 | 用途 / 深钻 |
 |---|---|
 | [`sql`]({{< relref "/docs/reference/sql" >}}) | `sql top`；`sql show --id=<int64>`；累计统计 |
+| [`profile`]({{< relref "/docs/reference/profile" >}}) | 有界时间窗秒级采样（`--duration`，1s–60s） |
 
 ## 存储与对象 {#group-3}
 
