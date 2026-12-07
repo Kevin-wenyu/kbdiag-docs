@@ -11,7 +11,7 @@ aliases: ["/docs/reference/obj/", "/docs/reference/table/", "/docs/reference/top
 ## 用法
 
 ```bash
-kbdiag object                                     # 按 schema/类型汇总（无锁估算 + 总计）
+kbdiag object                                     # 按 schema/类型汇总（低锁估算 + 总计）
 kbdiag object summary --schema app --exact        # 有限预算内开启精确测量
 kbdiag object table --schema app --by=dead        # size | rows | dead | seq_scan
 kbdiag object table app.orders                    # 单表 6 维线索与索引明细

@@ -37,7 +37,7 @@ NEXT
 
 解读表格和指标前，先核对目标实例、采集时间与覆盖缺口：
 
-- **`point`** 为瞬时快照；**`counter`** 为统计重置后累计值；**`delta`** 为差值；**`estimate`** 基于系统目录统计（`relpages`）无锁估算。
+- **`point`** 为瞬时快照；**`counter`** 为统计重置后累计值；**`delta`** 为差值；**`estimate`** 基于系统目录统计（`relpages`）低锁估算。
 - 当前库作用域（`object`、`vacuum`、`freeze` 表明细与锁表名解析）不能外推实例内其他数据库。
 - `redacted` / `REDACTED` 记录权限遮蔽（如缺少 `sys_monitor`、`sys_read_all_settings`）；`skipped`、`error` 表示未采成功；`not_applicable` 表示当前角色或环境不适用，不计为失败。
 - `?` 不代表零，`-` 不代表健康；已触发的 `FAIL` 或 `WARN` 绝不掩盖探测缺失。

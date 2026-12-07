@@ -5,6 +5,8 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  schedule:
+    - cron: '0 2 * * *'
   workflow_dispatch:
 
 permissions:
@@ -57,14 +59,21 @@ jobs:
           python3 -m unittest discover -s scripts -p 'test_*.py'
           python3 scripts/check-site.py --skip-build
 
+      - name: Reconcile manifest & CLI docs with kbdiag main
+        run: |
+          git clone --depth 1 --branch main https://github.com/Kevin-wenyu/kbdiag.git "${RUNNER_TEMP}/kbdiag-upstream"
+          cmp -s cli-manifest.json "${RUNNER_TEMP}/kbdiag-upstream/cmd/kbdiag/testdata/cli-manifest.json"
+          python3 "${RUNNER_TEMP}/kbdiag-upstream/scripts/sync-cli-docs.py" --check --docs-repo .
+          python3 "${RUNNER_TEMP}/kbdiag-upstream/e2e/matrix/export_docs.py" --check --docs-dir content/docs
+
       - name: Upload Pages artifact
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.event_name != 'schedule'
         uses: actions/upload-pages-artifact@v5
         with:
           path: public
 
   deploy:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.event_name != 'schedule' && github.ref == 'refs/heads/main'
     name: Deploy
     permissions:
       contents: read
