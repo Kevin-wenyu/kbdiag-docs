@@ -20,7 +20,7 @@ kbdiag txn
 
 ## 核对事务负责人
 
-`session <pid>` 展示完整 SQL（`idle in transaction` 标为 `LAST SQL`）、等待事件、持锁/等锁明细与事务时长。`idle in transaction` 仅表示事务未结束，不证明它一定阻塞他人。再用 `txn` 核查老事务及可独立持锁的两阶段提交（`2PC`）。
+`session <pid>` 展示完整 SQL（`idle in transaction` 标为 `LAST SQL`）、等待事件、持锁/等锁明细与事务时长。`idle in transaction` 仅表示事务未结束，不证明它一定阻塞他人。再用 `txn` 查看 `HORIZON` / `HOLDERS` 视界摘要，核查老事务、可独立持锁的两阶段提交（`2PC`）及卡住清理视界的复制槽。
 
 ## 操作前验证
 
