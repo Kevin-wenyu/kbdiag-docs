@@ -29,28 +29,32 @@ kbdiag repl --json
   - `inst.upstream`: standby has no WAL receiver or `last_msg_age_s` exceeds `wal_receiver_timeout`.
   - `repl.replay_paused`: `sys_is_wal_replay_paused()` is true on standby.
   - `repl.sync_short`: active `sync`/`quorum` candidates are fewer than `synchronous_standby_names` requires under `on`/`remote_write`/`remote_apply`.
-- **`UNKNOWN` (`exit=3`)**: probe error/skip, unparsable `synchronous_standby_names`, or masked replication state (`[REDACTED]`).
+- **`UNKNOWN` (`exit=3`)**: probe error/skip, unparsable `synchronous_standby_names`, or masked replication state (`REDACTED`).
 
 ## Example (KES V9 Standby, `COLUMNS=80`)
 
 ```text
-repl  WARN  (standby, system@local, endpoint=/tmp/.s.KINGBASE.54321,
-    2026-12-02T16:18:25Z)
-[FINDINGS]
-  WARN inst.upstream: the standby has no WAL receiver and is not receiving WAL
-    from the primary: if the primary fails now, no standby can take over
-[UPSTREAM]
-  status    (no walreceiver process)
-[REPLAY]
-  received                   10/3F4D2A00
-  replayed                   10/3F4D2A00  (caught up with what was received)
-  last replayed transaction  2d 9h ago
-  paused                     no
-[DOWNSTREAMS]
-  0
+repl  OK  (standby, system@local, endpoint=/tmp/.s.KINGBASE.54321,
+    2026-12-06T15:19:29Z)
+
+UPSTREAM
+--------
+  status   : streaming
+  upstream : 10.10.10.21:54321
+  slot     : repmgr_slot_2
+  last_msg : 11s ago
+
+REPLAY
+------
+  received                  : 10/53016310
+  replayed                  : 10/53016310  (caught up with what was received)
+  last replayed transaction : 11s ago
+  paused                    : no
+
+DOWNSTREAMS
+-----------
+  count : 0
   No downstream replicas observed
-[NEXT]
-  kbdiag slots  # run on the primary: is this standby's slot inactive?
 ```
 
 ## Related Commands

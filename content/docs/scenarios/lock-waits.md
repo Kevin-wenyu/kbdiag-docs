@@ -16,11 +16,11 @@ kbdiag session <pid>
 kbdiag txn
 ```
 
-Snapshots can change between commands. `--table` and `<pid>` filter displayed chains while `[GLOBAL FINDINGS]` still evaluates all collected lock rows; blocker edge resolution itself is capped globally at 50 waiting PIDs. Cross-database lock OIDs are not resolved against tables in other databases.
+Snapshots can change between commands. `--table` and `<pid>` filter displayed chains while `GLOBAL FINDINGS` still evaluates all collected lock rows; blocker edge resolution itself is capped globally at 50 waiting PIDs. Cross-database lock OIDs are not resolved against tables in other databases.
 
 ## Inspect the owner
 
-`session <pid>` displays full SQL (or `[LAST SQL]` when `idle in transaction`), waits, held/requested locks, and transaction age. `idle in transaction` shows an open transaction, not proof that it blocks anyone. Check `txn` for aged open transactions or prepared `2PC` transactions that can hold locks after their session closes.
+`session <pid>` displays full SQL (or `LAST SQL` when `idle in transaction`), waits, held/requested locks, and transaction age. `idle in transaction` shows an open transaction, not proof that it blocks anyone. Check `txn` for aged open transactions or prepared `2PC` transactions that can hold locks after their session closes.
 
 ## Verify before acting
 

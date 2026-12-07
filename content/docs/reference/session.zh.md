@@ -31,7 +31,7 @@ kbdiag session waits             # 按等待事件分布汇总当前会话
 - **`WARN`（`exit=1`）**：`idle in transaction` 时长 `>= 300s`（`--idle-in-txn-warn`），或 `session <pid>` 等锁时长 `>= 10s`（`--lock-wait-warn`）。
 - **`OK`（`exit=0`）**：可见会话均未超阈值。
 - **`UNKNOWN`（`exit=3`）**：非监控账号看不到他人 SQL/等待时输出 `REDACTED` 与实际可见数量，绝不假报 `0` 活跃。
-- **`session <pid>` / `session waits`**：`idle in transaction` 的最后 SQL 标记为 `[LAST SQL]` 并附阻塞者跳转命令；`session waits` 将后台与空闲 `walsender` 主循环与真实等待分离统计。
+- **`session <pid>` / `session waits`**：`idle in transaction` 的最后 SQL 标记为 `LAST SQL` 并附阻塞者跳转命令；`session waits` 将后台与空闲 `walsender` 主循环与真实等待分离统计。
 
 ## 实测示例（KES V9 主库节选）
 

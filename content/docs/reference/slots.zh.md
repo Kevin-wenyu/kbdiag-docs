@@ -33,11 +33,19 @@ kbdiag slots repmgr_slot_2 --json
 
 ```text
 slots  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
-    2026-12-03T03:37:18Z)
-[SLOTS]
-  1
-  repmgr_slot_2  physical  active=yes (pid 97839)  retained=0 bytes
-    xmin=6718  xmin_age=0  restart_lsn=10/40110000
+    2026-12-06T15:19:32Z)
+
+SLOTS
+-----
+  count : 1
+  row 1
+    name        : repmgr_slot_2
+    type        : physical
+    active      : yes (pid 3977)
+    retained    : 0 bytes
+    xmin        : 146276
+    xmin age    : 0
+    restart_lsn : 10/53018B10
 ```
 
 ## 关联命令

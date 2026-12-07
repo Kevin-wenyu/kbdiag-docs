@@ -24,21 +24,15 @@ kbdiag progress --json
 
 ## Verdict & Reading Output
 
-- **`OK` (`exit=0`)**: Both progress probes succeeded without redacted rows. When `CREATE INDEX CONCURRENTLY` is waiting on older transactions, a `[NEXT]` hint points to `kbdiag lock`.
-- **`UNKNOWN` (`exit=3`)**: A progress view failed/timed out or rows were hidden from non-monitoring users (`[REDACTED] progress.list.phase`). Incomplete probes never claim no operations are running.
+- **`OK` (`exit=0`)**: Both progress probes succeeded without redacted rows. When `CREATE INDEX CONCURRENTLY` is waiting on older transactions, a `NEXT` hint points to `kbdiag lock`.
+- **`UNKNOWN` (`exit=3`)**: A progress view failed/timed out or rows were hidden from non-monitoring users (`REDACTED` (`progress.list.phase`)). Incomplete probes never claim no operations are running.
 
 ## Example (KES V9 Primary, `COLUMNS=80`)
 
 ```text
 progress  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321, db=test,
-    2026-12-02T16:02:22Z)
-[RUNNING]
-  1
-  pid 94505  CREATE INDEX CONCURRENTLY  db=test  rel=kb_prog_day3.big  1s
-    phase=waiting for old snapshots (1 waiting txns)  progress=42 / 43 blocks
-    (97%)
-[NEXT]
-  kbdiag lock  # inspect transactions holding back waiting index build
+    2026-12-06T15:17:52Z)
+  No running operations observed (collected progress views only)
 ```
 
 ## Related Commands
