@@ -29,14 +29,14 @@ All commands inherit these connection and budget flags (precedence: explicit CLI
 ### `status`
 
 - Usage: `kbdiag status` · Field guide: [`status`]({{< relref "/docs/reference/status" >}})
-- Summary: Show what this instance is and whether its basics hold: role, replication, connections, sizes, disk
+- Summary: Show what this instance is and whether its basics hold: role, replication, connections, sizes, disk [both]
 
 ## Runtime & Concurrency {#group-1}
 
 ### `session` (aliases: `sessions`)
 
 - Usage: `kbdiag session [pid]` · Field guide: [`session`]({{< relref "/docs/reference/session" >}})
-- Summary: List sessions or inspect one PID; wait summary
+- Summary: List sessions or inspect one PID; wait summary [triage]
 
 | Route | Aliases | Summary |
 |---|---|---|
@@ -61,7 +61,7 @@ All commands inherit these connection and budget flags (precedence: explicit CLI
 ### `lock` (aliases: `locks`)
 
 - Usage: `kbdiag lock [pid]` · Field guide: [`lock`]({{< relref "/docs/reference/lock" >}})
-- Summary: List lock waits and their direct blockers
+- Summary: List lock waits and their direct blockers [triage]
 
 | Command path | Local flag | Default | Description |
 |---|---|---|---|
@@ -73,7 +73,7 @@ All commands inherit these connection and budget flags (precedence: explicit CLI
 ### `txn`
 
 - Usage: `kbdiag txn` · Field guide: [`txn`]({{< relref "/docs/reference/txn" >}})
-- Summary: List open transactions and prepared (2PC) ones, or drill down by --xid/--gid
+- Summary: List open transactions and prepared (2PC) ones, or drill down by --xid/--gid [triage]
 
 | Command path | Local flag | Default | Description |
 |---|---|---|---|
@@ -86,14 +86,14 @@ All commands inherit these connection and budget flags (precedence: explicit CLI
 ### `progress`
 
 - Usage: `kbdiag progress` · Field guide: [`progress`]({{< relref "/docs/reference/progress" >}})
-- Summary: How far running VACUUM, CREATE INDEX, CLUSTER / VACUUM FULL and CHECKPOINT have got
+- Summary: How far running VACUUM, CREATE INDEX, CLUSTER / VACUUM FULL and CHECKPOINT have got [triage]
 
 ## Workload {#group-2}
 
 ### `sql`
 
 - Usage: `kbdiag sql` · Field guide: [`sql`]({{< relref "/docs/reference/sql" >}})
-- Summary: Cumulative SQL statistics; defaults to top
+- Summary: Cumulative SQL statistics; defaults to top [both]
 
 | Route | Aliases | Summary |
 |---|---|---|
@@ -117,7 +117,7 @@ All commands inherit these connection and budget flags (precedence: explicit CLI
 ### `profile`
 
 - Usage: `kbdiag profile` · Field guide: [`profile`]({{< relref "/docs/reference/profile" >}})
-- Summary: Sample bounded 1s deltas of database counters, WAL rate, and wait events
+- Summary: Sample bounded 1s deltas of database counters, WAL rate, and wait events [triage]
 
 | Command path | Local flag | Default | Description |
 |---|---|---|---|
@@ -128,12 +128,12 @@ All commands inherit these connection and budget flags (precedence: explicit CLI
 ### `space`
 
 - Usage: `kbdiag space` · Field guide: [`space`]({{< relref "/docs/reference/space" >}})
-- Summary: Show where the space goes: filesystems, WAL, databases, tablespaces
+- Summary: Show where the space goes: filesystems, WAL, databases, tablespaces [both]
 
 ### `object` (aliases: `obj`)
 
 - Usage: `kbdiag object` · Field guide: [`object`]({{< relref "/docs/reference/object" >}})
-- Summary: Inventory and diagnose database objects
+- Summary: Inventory and diagnose database objects [both]
 
 | Route | Aliases | Summary |
 |---|---|---|
@@ -174,7 +174,7 @@ All commands inherit these connection and budget flags (precedence: explicit CLI
 ### `vacuum`
 
 - Usage: `kbdiag vacuum` · Field guide: [`vacuum`]({{< relref "/docs/reference/vacuum" >}})
-- Summary: Which tables have the most dead tuples, whether autovacuum will clean them, and what is vacuuming now
+- Summary: Which tables have the most dead tuples, whether autovacuum will clean them, and what is vacuuming now [triage]
 
 | Command path | Local flag | Default | Description |
 |---|---|---|---|
@@ -185,7 +185,7 @@ All commands inherit these connection and budget flags (precedence: explicit CLI
 ### `freeze`
 
 - Usage: `kbdiag freeze` · Field guide: [`freeze`]({{< relref "/docs/reference/freeze" >}})
-- Summary: How far each database is from transaction ID wraparound; the oldest tables of this one
+- Summary: How far each database is from transaction ID wraparound; the oldest tables of this one [both]
 
 | Command path | Local flag | Default | Description |
 |---|---|---|---|
@@ -198,7 +198,7 @@ All commands inherit these connection and budget flags (precedence: explicit CLI
 ### `wal`
 
 - Usage: `kbdiag wal` · Field guide: [`wal`]({{< relref "/docs/reference/wal" >}})
-- Summary: Where WAL is, how much sys_wal holds, and what keeps it: settings, slots, archiving
+- Summary: Where WAL is, how much sys_wal holds, and what keeps it: settings, slots, archiving [triage]
 
 | Route | Aliases | Summary |
 |---|---|---|
@@ -207,24 +207,24 @@ All commands inherit these connection and budget flags (precedence: explicit CLI
 ### `checkpoint`
 
 - Usage: `kbdiag checkpoint` · Field guide: [`checkpoint`]({{< relref "/docs/reference/checkpoint" >}})
-- Summary: The last checkpoint, timed vs requested checkpoints, who writes dirty buffers, and the settings
+- Summary: The last checkpoint, timed vs requested checkpoints, who writes dirty buffers, and the settings [both]
 
 ## Replication & Server {#group-5}
 
 ### `repl`
 
 - Usage: `kbdiag repl` · Field guide: [`repl`]({{< relref "/docs/reference/repl" >}})
-- Summary: Replication from this node's side: each standby's lag and the synchronous settings on a primary; receive and replay on a standby
+- Summary: Replication from this node's side: each standby's lag and the synchronous settings on a primary; receive and replay on a standby [triage]
 
 ### `slots`
 
 - Usage: `kbdiag slots [name]` · Field guide: [`slots`]({{< relref "/docs/reference/slots" >}})
-- Summary: List replication slots or inspect one slot in detail; flag inactive or WAL-lost ones
+- Summary: List replication slots or inspect one slot in detail; flag inactive or WAL-lost ones [triage]
 
 ### `cluster`
 
 - Usage: `kbdiag cluster` · Field guide: [`cluster`]({{< relref "/docs/reference/cluster" >}})
-- Summary: repmgr's view of the cluster (nodes, roles, upstreams, latest events), checked against this node; connects to database esrep unless -d is given
+- Summary: repmgr's view of the cluster (nodes, roles, upstreams, latest events), checked against this node; connects to database esrep unless -d is given [triage]
 
 | Command path | Local flag | Default | Description |
 |---|---|---|---|
@@ -233,7 +233,7 @@ All commands inherit these connection and budget flags (precedence: explicit CLI
 ### `server`
 
 - Usage: `kbdiag server` · Field guide: [`server`]({{< relref "/docs/reference/server" >}})
-- Summary: Instance configuration and license
+- Summary: Instance configuration and license [inventory]
 
 | Route | Aliases | Summary |
 |---|---|---|
@@ -245,7 +245,7 @@ All commands inherit these connection and budget flags (precedence: explicit CLI
 ### `check`
 
 - Usage: `kbdiag check` · Field guide: [`check`]({{< relref "/docs/reference/check" >}})
-- Summary: Bounded health check: fatal findings first, with explicit domain coverage
+- Summary: Bounded health check: fatal findings first, with explicit domain coverage [both]
 
 | Command path | Local flag | Default | Description |
 |---|---|---|---|

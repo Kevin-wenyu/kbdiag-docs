@@ -29,14 +29,14 @@ weight: 45
 ### `status`
 
 - 用法：`kbdiag status` · 实战卡：[`status`]({{< relref "/docs/reference/status" >}})
-- 说明：Show what this instance is and whether its basics hold: role, replication, connections, sizes, disk
+- 说明：Show what this instance is and whether its basics hold: role, replication, connections, sizes, disk [both]
 
 ## 运行与并发 {#group-1}
 
 ### `session`（别名：`sessions`）
 
 - 用法：`kbdiag session [pid]` · 实战卡：[`session`]({{< relref "/docs/reference/session" >}})
-- 说明：List sessions or inspect one PID; wait summary
+- 说明：List sessions or inspect one PID; wait summary [triage]
 
 | 路径 | 别名 | 说明 |
 |---|---|---|
@@ -61,7 +61,7 @@ weight: 45
 ### `lock`（别名：`locks`）
 
 - 用法：`kbdiag lock [pid]` · 实战卡：[`lock`]({{< relref "/docs/reference/lock" >}})
-- 说明：List lock waits and their direct blockers
+- 说明：List lock waits and their direct blockers [triage]
 
 | 作用域路径 | 本地参数 | 默认值 | 说明 |
 |---|---|---|---|
@@ -73,7 +73,7 @@ weight: 45
 ### `txn`
 
 - 用法：`kbdiag txn` · 实战卡：[`txn`]({{< relref "/docs/reference/txn" >}})
-- 说明：List open transactions and prepared (2PC) ones, or drill down by --xid/--gid
+- 说明：List open transactions and prepared (2PC) ones, or drill down by --xid/--gid [triage]
 
 | 作用域路径 | 本地参数 | 默认值 | 说明 |
 |---|---|---|---|
@@ -86,14 +86,14 @@ weight: 45
 ### `progress`
 
 - 用法：`kbdiag progress` · 实战卡：[`progress`]({{< relref "/docs/reference/progress" >}})
-- 说明：How far running VACUUM, CREATE INDEX, CLUSTER / VACUUM FULL and CHECKPOINT have got
+- 说明：How far running VACUUM, CREATE INDEX, CLUSTER / VACUUM FULL and CHECKPOINT have got [triage]
 
 ## 工作负载 {#group-2}
 
 ### `sql`
 
 - 用法：`kbdiag sql` · 实战卡：[`sql`]({{< relref "/docs/reference/sql" >}})
-- 说明：Cumulative SQL statistics; defaults to top
+- 说明：Cumulative SQL statistics; defaults to top [both]
 
 | 路径 | 别名 | 说明 |
 |---|---|---|
@@ -117,7 +117,7 @@ weight: 45
 ### `profile`
 
 - 用法：`kbdiag profile` · 实战卡：[`profile`]({{< relref "/docs/reference/profile" >}})
-- 说明：Sample bounded 1s deltas of database counters, WAL rate, and wait events
+- 说明：Sample bounded 1s deltas of database counters, WAL rate, and wait events [triage]
 
 | 作用域路径 | 本地参数 | 默认值 | 说明 |
 |---|---|---|---|
@@ -128,12 +128,12 @@ weight: 45
 ### `space`
 
 - 用法：`kbdiag space` · 实战卡：[`space`]({{< relref "/docs/reference/space" >}})
-- 说明：Show where the space goes: filesystems, WAL, databases, tablespaces
+- 说明：Show where the space goes: filesystems, WAL, databases, tablespaces [both]
 
 ### `object`（别名：`obj`）
 
 - 用法：`kbdiag object` · 实战卡：[`object`]({{< relref "/docs/reference/object" >}})
-- 说明：Inventory and diagnose database objects
+- 说明：Inventory and diagnose database objects [both]
 
 | 路径 | 别名 | 说明 |
 |---|---|---|
@@ -174,7 +174,7 @@ weight: 45
 ### `vacuum`
 
 - 用法：`kbdiag vacuum` · 实战卡：[`vacuum`]({{< relref "/docs/reference/vacuum" >}})
-- 说明：Which tables have the most dead tuples, whether autovacuum will clean them, and what is vacuuming now
+- 说明：Which tables have the most dead tuples, whether autovacuum will clean them, and what is vacuuming now [triage]
 
 | 作用域路径 | 本地参数 | 默认值 | 说明 |
 |---|---|---|---|
@@ -185,7 +185,7 @@ weight: 45
 ### `freeze`
 
 - 用法：`kbdiag freeze` · 实战卡：[`freeze`]({{< relref "/docs/reference/freeze" >}})
-- 说明：How far each database is from transaction ID wraparound; the oldest tables of this one
+- 说明：How far each database is from transaction ID wraparound; the oldest tables of this one [both]
 
 | 作用域路径 | 本地参数 | 默认值 | 说明 |
 |---|---|---|---|
@@ -198,7 +198,7 @@ weight: 45
 ### `wal`
 
 - 用法：`kbdiag wal` · 实战卡：[`wal`]({{< relref "/docs/reference/wal" >}})
-- 说明：Where WAL is, how much sys_wal holds, and what keeps it: settings, slots, archiving
+- 说明：Where WAL is, how much sys_wal holds, and what keeps it: settings, slots, archiving [triage]
 
 | 路径 | 别名 | 说明 |
 |---|---|---|
@@ -207,24 +207,24 @@ weight: 45
 ### `checkpoint`
 
 - 用法：`kbdiag checkpoint` · 实战卡：[`checkpoint`]({{< relref "/docs/reference/checkpoint" >}})
-- 说明：The last checkpoint, timed vs requested checkpoints, who writes dirty buffers, and the settings
+- 说明：The last checkpoint, timed vs requested checkpoints, who writes dirty buffers, and the settings [both]
 
 ## 复制与实例 {#group-5}
 
 ### `repl`
 
 - 用法：`kbdiag repl` · 实战卡：[`repl`]({{< relref "/docs/reference/repl" >}})
-- 说明：Replication from this node's side: each standby's lag and the synchronous settings on a primary; receive and replay on a standby
+- 说明：Replication from this node's side: each standby's lag and the synchronous settings on a primary; receive and replay on a standby [triage]
 
 ### `slots`
 
 - 用法：`kbdiag slots [name]` · 实战卡：[`slots`]({{< relref "/docs/reference/slots" >}})
-- 说明：List replication slots or inspect one slot in detail; flag inactive or WAL-lost ones
+- 说明：List replication slots or inspect one slot in detail; flag inactive or WAL-lost ones [triage]
 
 ### `cluster`
 
 - 用法：`kbdiag cluster` · 实战卡：[`cluster`]({{< relref "/docs/reference/cluster" >}})
-- 说明：repmgr's view of the cluster (nodes, roles, upstreams, latest events), checked against this node; connects to database esrep unless -d is given
+- 说明：repmgr's view of the cluster (nodes, roles, upstreams, latest events), checked against this node; connects to database esrep unless -d is given [triage]
 
 | 作用域路径 | 本地参数 | 默认值 | 说明 |
 |---|---|---|---|
@@ -233,7 +233,7 @@ weight: 45
 ### `server`
 
 - 用法：`kbdiag server` · 实战卡：[`server`]({{< relref "/docs/reference/server" >}})
-- 说明：Instance configuration and license
+- 说明：Instance configuration and license [inventory]
 
 | 路径 | 别名 | 说明 |
 |---|---|---|
@@ -245,7 +245,7 @@ weight: 45
 ### `check`
 
 - 用法：`kbdiag check` · 实战卡：[`check`]({{< relref "/docs/reference/check" >}})
-- 说明：Bounded health check: fatal findings first, with explicit domain coverage
+- 说明：Bounded health check: fatal findings first, with explicit domain coverage [both]
 
 | 作用域路径 | 本地参数 | 默认值 | 说明 |
 |---|---|---|---|
