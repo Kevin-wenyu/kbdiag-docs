@@ -7,3 +7,4 @@
 # Local Python validator caches
 __pycache__/
 *.pyc
+.serena/
