@@ -20,7 +20,7 @@ Snapshots can change between commands. `--table` and `<pid>` filter displayed ch
 
 ## Inspect the owner
 
-`session <pid>` displays full SQL (or `LAST SQL` when `idle in transaction`), waits, held/requested locks, and transaction age. `idle in transaction` shows an open transaction, not proof that it blocks anyone. Check `txn` for aged open transactions or prepared `2PC` transactions that can hold locks after their session closes.
+`session <pid>` displays full SQL (or `LAST SQL` when `idle in transaction`), waits, held/requested locks, and transaction age. `idle in transaction` shows an open transaction, not proof that it blocks anyone. Check `txn` (`HORIZON` / `HOLDERS`) for aged open transactions, prepared `2PC` transactions that can hold locks after their session closes, or replication slots pinning the cleanup horizon.
 
 ## Verify before acting
 

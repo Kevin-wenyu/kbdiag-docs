@@ -27,25 +27,35 @@ kbdiag txn --json                       # raw 64-bit XID strings (txn.target) an
 | `--xact-warn <sec>` | WARN age threshold for open transactions (default `300`s) |
 | `--prepared-warn <sec>` | WARN age threshold for prepared `2PC` transactions (default `900`s) |
 | `--limit <N>` | Max open-transaction rows rendered (`0` unlimited; prepared `2PC` rows remain unlimited and verdict evaluates all rows) |
-| `--json` | Emit structured JSON (`txn.target`, `session.activity`, `txn.prepared`, `slot.list`, raw GIDs and string 64-bit XIDs) |
+| `--json` | Emit structured JSON (`txn.target`, `session.activity`, `txn.prepared`, `slot.list`, `txn.feedback`, `txn.horizon`, `txn.horizon_holders`, raw GIDs and string 64-bit XIDs) |
 
 ## Verdict & Reading Output
 
-- **`WARN` (`exit=1`)**: `txn.long`, `txn.prepared`, or confirmed blocking waits involving the target transaction.
-- **`UNKNOWN` (`exit=3`)**: `session.activity` unavailable/masked, missing probes, target not found (`txn.not_found`), `--gid` run on a standby (`txn.prepared = not_applicable`), or `blocked_by=[0]` ambiguity when multiple concurrent `2PC`s are active (never blindly misattributed).
+- **`WARN` (`exit=1`)**: `txn.long`, `txn.prepared`, inactive slot threshold (`slot.inactive`), or confirmed blocking waits involving the target transaction.
+- **`UNKNOWN` (`exit=3`)**: `session.activity` unavailable/masked, missing probes, target not found (`txn.not_found`), `--gid` run on a standby (`txn.prepared = not_applicable`), or `blocked_by=[0]` ambiguity when multiple concurrent `2PC`s are active (never blindly misattributed). On standbys, the `HORIZON` sub-summary (`txn.horizon`) is `UNKNOWN` (`primary_cleanup` blind spots) without overriding the normal `txn` top-level local verdict.
 - **Usage error (`exit=64`)**: `--xid` and `--gid` together, `--xid <= 0`/non-decimal, or empty `--gid=""`.
-- **Owner vs horizon isolation**: Sessions or slots holding only `backend_xmin` / `slot.xmin` / `catalog_xmin` are reported cleanly as `horizon_reference` without inheriting that session's own `xact_age_s` or SQL as the target's fault. On standbys, check `2PC` on the primary and never commit/roll back without consulting the coordinator.
+- **Owner vs horizon isolation & `txn.feedback` topology limit**: Sessions or slots holding only `backend_xmin` / `slot.xmin` / `catalog_xmin` are separated from actual XID owners (`backend_xid`, `2PC`) and `catalog_candidate_xid` is isolated from `user_table_candidate_xid`. Under `repmgr` slotted topologies (`primary_slot_name`), standby `hot_standby_feedback` is recorded in the physical slot's `xmin` (`slot_retainer`) while `sys_stat_replication.backend_xmin` remains `NULL`. Non-null `backend_xmin` (`feedback_retainer`) only occurs for slotless physical standbys (verified on a temporary slotless KES V8 standby; the KES V9 non-null `backend_xmin` branch is unit-test verified only). On standbys, check `2PC` and full horizon coverage on the primary and never commit/roll back without consulting the coordinator.
 
 ## Example (KES V9 Primary, `COLUMNS=80`)
 
 ```text
 txn  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
-    2026-12-06T15:17:57Z)
+    2026-12-07T13:44:56Z)
 
-OVERVIEW
---------
-  oldest observed xid/xmin : 77390
-  horizon holder : slot repmgr_slot_2 xmin
+HORIZON
+-------
+  OK scope=primary_cleanup (observed candidates)
+  oldest_observed_xid : 153022
+  user_table_candidate_xid : 153022
+  catalog_candidate_xid : -
+
+HOLDERS
+-------
+  xid=153022 slot_retainer scope=user_table slot repmgr_slot_2 xmin
+
+HORIZON COVERAGE
+----------------
+  coverage=complete; candidates do not prove tuple retention
   No open transactions observed
   No prepared transactions observed
 
